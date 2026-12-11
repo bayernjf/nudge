@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>nudge · 批注</title>
+    <link rel="stylesheet" href="editor.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <strong>nudge</strong>
+      <span class="tagline">批注编辑器</span>
+      <span class="tool-spacer"></span>
+      <button type="button" id="undo" title="撤销上一条">撤销</button>
+      <button type="button" id="clear" title="清空全部批注">清空</button>
+      <button type="button" id="close" title="关闭">关闭</button>
+    </header>
+
+    <main>
+      <section class="stage">
+        <div class="tool-row" role="toolbar" aria-label="批注工具">
+          <button type="button" class="tool-btn" data-tool="rect" title="矩形框  R">框选</button>
+          <button type="button" class="tool-btn" data-tool="arrow" title="箭头  A">箭头</button>
+          <button type="button" class="tool-btn" data-tool="text" title="文字  T">文字</button>
+          <span class="hint" id="hint">拖拽绘制 · 文字工具点一下再输入 · Esc 取消</span>
+          <span class="hint-spacer"></span>
+          <button type="button" id="zoom" title="切换适应窗口 / 原始尺寸  0">适应</button>
+          <button type="button" id="focus" title="隐藏右侧栏，画布铺满   F">专注</button>
+        </div>
+        <div class="board-wrap">
+          <canvas id="board"></canvas>
+          <input id="textInput" type="text" hidden autocomplete="off" spellcheck="false" />
+        </div>
+        <p id="empty" class="empty">还没有截图。回到扩展弹窗点「开始选取」，再点页面上的元素。</p>
+      </section>
+
+      <aside class="side">
+        <section class="meta">
+          <div class="row">
+            <span class="label">元素</span>
+            <code id="selector"></code>
+          </div>
+          <div class="row" id="componentRow" hidden>
+            <span class="label">组件</span>
+            <code id="component"></code>
+          </div>
+          <div class="row" id="sourceRow" hidden>
+            <span class="label">源码</span>
+            <code id="source"></code>
+          </div>
+          <div class="row">
+            <span class="label">页面</span>
+            <code id="page"></code>
+          </div>
+        </section>
+
+        <label class="field">
+          <span>批注</span>
+          <textarea id="note" rows="5" placeholder="这个按钮和输入框贴在一起了，视觉上应该有明显分组"></textarea>
+        </label>
+
+        <label class="field">
+          <span>验收标准</span>
+          <textarea id="acceptance" rows="3" placeholder="两者之间应该看得出层级分隔"></textarea>
+        </label>
+
+        <label class="field">
+          <span>指派 <em id="assigneeHint" class="field-hint">加载中…</em></span>
+          <select id="assignee">
+            <option value="">不分配</option>
+          </select>
+        </label>
+
+        <div class="actions">
+          <button id="file" type="button" class="primary" disabled>创建卡片</button>
+        </div>
+
+        <p id="status" class="status" role="status"></p>
+      </aside>
+    </main>
+
+    <script type="module" src="editor.js"></script>
+  </body>
+</html>

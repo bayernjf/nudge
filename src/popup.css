@@ -23,7 +23,7 @@
 }
 
 body {
-  width: 340px;
+  width: 360px;
   margin: 0;
   padding: 14px;
   background: var(--bg);
@@ -79,6 +79,30 @@ code {
   margin: 0 0 12px;
 }
 
+#shotRow {
+  margin-bottom: 12px;
+}
+
+.thumb-wrap {
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+  background: #f5f5f5;
+}
+
+#thumb {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.shot-meta {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
 .field {
   display: block;
   margin-bottom: 10px;
@@ -89,6 +113,20 @@ code {
   margin-bottom: 3px;
   color: var(--muted);
   font-size: 11px;
+}
+
+.field.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.field.check span {
+  margin: 0;
+}
+
+.field.check input {
+  margin: 0;
 }
 
 textarea,
@@ -131,6 +169,12 @@ button.primary {
   background: var(--accent);
   border-color: var(--accent);
   color: #fff;
+}
+
+button.wide {
+  width: 100%;
+  padding: 9px 10px;
+  font-weight: 600;
 }
 
 button:disabled {

@@ -1,43 +1,94 @@
 # Handoff — nudge
 
-> 更新时间：2026-12-11
+> 更新时间：2026-12-12
 
 ## 待办登记（标准）
 
-> 本段是本仓唯一活跃待办入口。最近同步：2026-12-11
+> 本段是本仓唯一活跃待办入口。最近同步：2026-12-12
 
 <!-- tier:todos v1 -->
 | id | title | status | priority | owner | next | evidence | updated |
 |---|---|---|---|---|---|---|---|
-| ND-01 | 与 zeus 真机联调建卡 | open | p1 | self | 配 token 后建一张真卡，确认返回 201 且看板可见 | `src/background.ts` | 2026-12-11 |
-| ND-02 | assignee 下拉接 /participants | open | p2 | self | popup 拉 `GET /api/v1/board/participants`，选填 | — | 2026-12-11 |
-| ND-03 | 截图与画布批注 | open | p2 | self | `captureVisibleTab` + canvas 覆盖层，图随卡上传或存本地路径 | — | 2026-12-11 |
-| ND-04 | 建卡请求契约测试 | open | p3 | self | 用 zeus 的 `CreateBoardTaskInput` 校验请求体，防字段漂移 | — | 2026-12-11 |
+| ND-01 | 与 zeus 真机联调建卡 | done | p1 | self | 扩展内配 `http://127.0.0.1:8790` + operator token，真机建卡 `b-016`/`b-017` 均返回 201、看板可见；合成 PNG 路径随 description 进正文 | `src/background.ts`、`src/editor.ts` | 2026-12-12 |
+| ND-02 | assignee 下拉接 /participants | done | p2 | self | editor 侧栏「指派」下拉经 background 拉 `GET /api/v1/board/participants`，默认「不分配」；真机选中 auriga 建卡 `b-018` 后 assignee 落库为 `{type:agent,id:auriga}`（验证卡已清理） | `src/editor.ts`、`src/background.ts`、`src/capture.ts` | 2026-12-12 |
+| ND-03 | 截图与画布批注 | done | p2 | self | 真机复验通过：截图/框/箭头/文字标注/撤销/清空/批注持久化；合成 PNG 的去向见「当前状态」缺口段，不在本项范围 | `src/editor.ts`、`src/background.ts`、`src/annotate.ts` | 2026-12-12 |
+| ND-04 | 建卡请求契约测试 | done | p3 | self | `buildCreateCardBody` 抽成纯函数；`tests/card.test.js` 锁定字段白名单、backlog 与 assignee 形状，并在 zeus 仓可读时比对 `CreateBoardTaskInput`／`BOARD_STATUSES`／`ParticipantType` | `tests/card.test.js`、`src/capture.ts` | 2026-12-12 |
+| ND-05 | 编辑器画布缩放 | done | p3 | self | 「适应 / 原始尺寸」切换（键 0）+ 专注模式隐藏侧栏（键 F）均真机验证 | `src/editor.ts`、`src/editor.css` | 2026-12-12 |
+| ND-06 | 建卡成功后自动打开看板 | done | p3 | self | 新设置 `autoOpenBoard`（默认开，popup「连接设置」可关）；成功后 `chrome.tabs.create` 打开 `{zeusBaseUrl}/board`，打不开只在状态栏标红；真机建卡 `b-014` 后新标签落到 `/board`（本机 Chrome 未登录 model-hub，被 SSO 重定向到登录页），探针卡已清理 | `src/editor.ts`、`src/capture.ts`、`src/popup.ts` | 2026-12-12 |
 <!-- /tier:todos -->
 
 ## 当前状态
 
-`0.1.0` 骨架已跑通，**未与 zeus 真机联调**。
+`0.1.0` 骨架已跑通，**已与 zeus 真机联调**（建卡 201，看板可见，截图路径随卡走）。
+
+> 2026-12-12：已纳入 Tier 0 第一部分 MVP（建卡入口之一，UI 问题最重要的来源；执行项 `T0-M7`，跨仓闭环未验证）；Tier 仍为 2，是否升 Tier 0 待 owner 拍板。组合级登记见 `bayjf/docs/tier0/handoff.md`。
 
 已验证：
 
 - `npm run typecheck` 通过
 - `npm run build` 通过，产出 `dist/`（manifest、popup、注入脚本齐全）
-- `npm test` 7/7 通过（`isStableId` 6 例 + `cssEscapeAttr` 1 例）
+- `npm test` 28/28 通过（selector 锚点降级 / annotate 几何 / capture 正文、文件名与看板地址 / card 契约四组）
+- 真机（example.com）：截图预览、矩形框、箭头、撤销、清空均正常落盘并持久化
+- 真机（bayjf-next.pages.dev）：选取元素 → 锚点 → 画框/箭头 → 文字标注 → 填批注与验收标准 → 关掉 popup 重开，批注、标注、验收标准全部保留（ND-03 复验完成）
+- 真机（next.bayjf.com）：点「创建卡片」→ 合成 PNG 落 `~/Downloads/nudge/`（2716×1752 RGBA）→ 建卡返回 `b-016`/`b-017`，看板可见，description 含 `### 截图` 与绝对路径
+- 真机（重载扩展后）：「指派」下拉显示「2 个可选」（agent auriga、role pos:tier0-daily-auriga）；选中 auriga 建卡 `b-018`，`GET /api/v1/board/tasks/b-018` 回读 assignee 与 `### 截图` 段均正确（ND-02 复验完成）
 
 已实现：
 
 - 元素点选与高亮（content.ts）
 - 锚点抓取：selector 降级链、组件栈、源码位置、计算样式、视口/DPR/主题
 - MAIN-world React fiber 探针（`injected-main.js`）
-- 建卡请求（`POST /api/v1/board/tasks`，status 固定 `backlog`）
-- 连接设置（zeus 地址 / token / 默认 repo）持久化到 `chrome.storage.local`
+- 可见视口截图（`captureVisibleTab`），批注随 capture 持久化，可合成单张 PNG
+- 全屏批注编辑器（`editor.html`）：popup 只负责抓取与入口，批注在独立标签页做（框 / 箭头 / 文字 / 撤销 / 清空），画布约 1090px，专注模式 1460px，原始尺寸 2718px
+- 截图落盘（A 方案）：建卡前用 `chrome.downloads` 存到 `~/Downloads/nudge/<YYYYMMDD-HHmmss>-<slug>.png`，`downloads.search` 拿到绝对路径写进 description 的 `### 截图` 段；存图失败不阻塞建卡，状态栏标红「（截图未保存）」
+- 建卡请求（`POST /api/v1/board/tasks`，status 固定 `backlog`）；body 由 `capture.ts` 的 `buildCreateCardBody()` 生成，字段白名单有测试守护
+- 建卡成功后自动打开看板：`capture.ts` 的 `boardUrl()` 拼 `{zeusBaseUrl}/board`，editor 在 201 之后才开新标签；`autoOpenBoard` 默认开，popup 可关
+- 指派：editor 侧栏从 `GET /api/v1/board/participants` 拉 agent / role 列表，选填，留空即「不分配」；失败只在字段旁标红，不阻塞建卡
+- 连接设置（zeus 地址 / token / 默认 repo / 建卡后打开看板）持久化到 `chrome.storage.local`
 
-未实现：
+未实现 / 待复验：
 
-- 截图与画布批注（ND-03）
-- assignee 选择（ND-02）
-- 建卡成功后自动打开看板
+- 暂无
+
+已知限制：
+
+- 同一张 capture 重复建卡会重复下载同名图，Chrome 自动加 ` (1)`、` (2)` 后缀；路径始终指向真实落盘文件，agent 能读到，但磁盘会累积副本
+- 抓大容器（如 `#top`）时卡片标题取自元素文本，会变成整页文案的截断；应尽量点具体元素
+- 截图只覆盖可见视口，`captureVisibleTab` 不支持整页长图
+- 生产构建下组件栈/源码位置被 minify 退化（`z ← p ← ae ← d`），对 agent 无实用价值
+- 契约漂移检查只在本地 zeus 仓可读时执行（`ZEUS_REPO` 或同级 `../zeus`），GitHub CI 上自动跳过，因此 CI 抓不到 zeus 侧字段变化
+
+### 清理探针卡
+
+`DELETE /api/v1/board/tasks/:id` 只接受 `blocked` / `done`，但 backlog 卡不必手动去点看板：按合法迁移走两步就能删。
+
+```bash
+# backlog → todo → blocked → delete，每步 200/204 即成功
+curl -X POST  .../api/v1/board/tasks/b-0xx/move -d '{"status":"todo"}'
+curl -X POST  .../api/v1/board/tasks/b-0xx/move -d '{"status":"blocked"}'
+curl -X DELETE .../api/v1/board/tasks/b-0xx
+```
+
+2026-12-12 用这条路径清掉了 b-014～b-018 五张探针卡，看板只剩 b-012、b-013 两张真实卡。
+
+### 为什么不用 artifact 上传
+
+zeus 只有两个 **GET** artifacts 路由（`server.ts:3588`/`3590`，数据源 `gateReportsForCard`），没有上传端点；建卡路由只挑白名单字段，`repo`、`screenshot` 等多余字段被静默忽略（实测不会 400）。因此合成图无法随请求进 board，A 方案（本地落盘 + description 带路径）是改动面最小的通路：agent 在同一台机器上可直接读该路径。若将来要图卡绑定，需在 zeus 侧新增上传端点，属跨仓改动。
+
+### 联调前置（2026-12-12 逐条核实）
+
+ND-01 已于 2026-12-12 联调完成；以下为当时的前置核实结论，保留备查：
+
+| 事实 | 核实结果 | 对 ND-01 的影响 |
+|---|---|---|
+| hub service credential TTL | **900 秒**（`model-hub/apps/hub/src/routes/pub.ts` 的 `SERVICE_CREDENTIAL_TTL_SECONDS`） | 「手工粘 JWT、不做自动刷新」不成立——15 分钟即过期 |
+| JWT 签发入口 | `GET /pub/v1/service-credentials`，用 hub **project token** 认证（`projectRepo.authenticateToken`），按需 mint、不落库 | 要走 service credential，扩展得持有 hub project token，且每次建卡前现取 |
+| hub 签名密钥 | 运行中的 hub 容器**未配** `SERVICE_IDENTITY_SIGNING_KEY` | 该端点现在返回 503 `service identity signing is not configured` |
+| hub 授权记录 | `service_credentials` 表 **0 行** | 还没有任何 `zeus:board:write` 授权，要先在 hub 管理台建 |
+| zeus 验签开关 | `SERVICE_IDENTITY_VERIFY_KEY` **未配**（`serve.ts` 只在该 env 存在时注入 `serviceIdentityVerifyKey`） | 即使 hub 侧齐了，zeus 侧现在也只认 operator token |
+| 建卡目标 | 默认 `http://127.0.0.1:8787` **无监听**；Tier0 真身是 launchd `8790`（持久 SQLite）；compose 实例在 `8783`，其库里没有 `board_tasks` 表 | 扩展设置里地址须填 `http://127.0.0.1:8790` |
+| 现成可用凭证 | zeus 的 operator bearer（`ZEUS_INTERNAL_TOKEN`），无过期 | 能立刻联调；代价是扩展里存的是 zeus 全量高权限长期凭证 |
+| CORS | manifest `host_permissions` 已含 `http://127.0.0.1/*` | 预期不是阻塞项，以真机联调实测为准 |
 
 ## 文档地图
 
@@ -47,7 +98,11 @@
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
-| 2026-12-11 | 初始骨架：MV3 + 点选 + 锚点 + 建卡链路 | 初始提交 |
+| 2026-12-12 | 截图落盘并在卡片正文写入本地路径（A 方案）；删除 background 里重复的 `repo:` 追加 | `e46083c` |
+| 2026-12-12 | 建卡 body 抽成 `buildCreateCardBody` 进 `capture.ts`；worker 复用 capture 的设置读取，新增 `nudge.list-participants` | `da66c56` |
+| 2026-12-12 | editor 侧栏加「指派」下拉，默认不分配，失败标红不阻塞建卡（ND-02） | `2010081` |
+| 2026-12-12 | 建卡请求契约测试：字段白名单、backlog/assignee 形状、与 zeus 契约的漂移比对（ND-04） | `416305b` |
+| 2026-12-12 | 建卡成功后自动打开看板（ND-06）：`boardUrl()` + `autoOpenBoard` 设置，popup 加开关 | `c8e95ae` |
 
 ## 归档惯例
 

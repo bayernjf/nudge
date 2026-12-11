@@ -1,0 +1,553 @@
+/**
+ * Full-page annotation editor. The popup only captures; this page is where the
+ * screenshot is big enough to actually aim at a 40px button.
+ */
+
+import {
+  arrowWings,
+  normalizeRect,
+  round1,
+  toNatural,
+  type Annotation,
+} from './annotate.js';
+import {
+  CAPTURE_KEY,
+  boardUrl,
+  buildDescription,
+  loadCapture,
+  loadSettings,
+  saveCapture,
+  shotFileName,
+  titleFor,
+  type Capture,
+  type ParticipantRef,
+  type Settings,
+} from './capture.js';
+
+type Tool = 'rect' | 'arrow' | 'text';
+
+const ANNOTATE_COLOR = '#e5484d';
+
+function el<T extends HTMLElement>(id: string): T {
+  const found = document.getElementById(id);
+  if (!found) throw new Error(`missing #${id}`);
+  return found as T;
+}
+
+const nodes = {
+  board: el<HTMLCanvasElement>('board'),
+  wrap: document.querySelector<HTMLElement>('.board-wrap') as HTMLElement,
+  zoom: el<HTMLButtonElement>('zoom'),
+  focus: el<HTMLButtonElement>('focus'),
+  hint: el<HTMLElement>('hint'),
+  textInput: el<HTMLInputElement>('textInput'),
+  empty: el<HTMLElement>('empty'),
+  selector: el<HTMLElement>('selector'),
+  componentRow: el<HTMLElement>('componentRow'),
+  component: el<HTMLElement>('component'),
+  sourceRow: el<HTMLElement>('sourceRow'),
+  source: el<HTMLElement>('source'),
+  page: el<HTMLElement>('page'),
+  note: el<HTMLTextAreaElement>('note'),
+  acceptance: el<HTMLTextAreaElement>('acceptance'),
+  assignee: el<HTMLSelectElement>('assignee'),
+  assigneeHint: el<HTMLElement>('assigneeHint'),
+  file: el<HTMLButtonElement>('file'),
+  status: el<HTMLElement>('status'),
+  undo: el<HTMLButtonElement>('undo'),
+  clear: el<HTMLButtonElement>('clear'),
+  close: el<HTMLButtonElement>('close'),
+};
+
+const toolButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.tool-btn'));
+
+let current: Capture | null = null;
+let settings: Settings | null = null;
+let baseImage: HTMLImageElement | null = null;
+let tool: Tool = 'rect';
+let draft: Annotation | null = null;
+let drawing = false;
+let draftStart = { x: 0, y: 0 };
+let textPos: { x: number; y: number } | null = null;
+
+function setStatus(text: string, kind: 'ok' | 'err' | '' = ''): void {
+  nodes.status.textContent = text;
+  nodes.status.className = `status${kind ? ` ${kind}` : ''}`;
+}
+
+function lineWidth(canvas: HTMLCanvasElement): number {
+  return Math.max(2, canvas.width * 0.004);
+}
+
+function fontSize(canvas: HTMLCanvasElement): number {
+  return Math.max(14, canvas.height * 0.022);
+}
+
+function drawAnnotation(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, a: Annotation): void {
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  if (a.type === 'rect') {
+    ctx.lineWidth = lineWidth(canvas);
+    ctx.strokeStyle = a.color;
+    ctx.fillStyle = 'rgba(229, 72, 77, 0.12)';
+    ctx.fillRect(a.x, a.y, a.w, a.h);
+    ctx.strokeRect(a.x, a.y, a.w, a.h);
+    return;
+  }
+
+  if (a.type === 'arrow') {
+    const width = lineWidth(canvas);
+    ctx.lineWidth = width;
+    ctx.strokeStyle = a.color;
+    ctx.beginPath();
+    ctx.moveTo(a.x1, a.y1);
+    ctx.lineTo(a.x2, a.y2);
+    ctx.stroke();
+
+    const head = arrowWings(a.x1, a.y1, a.x2, a.y2, width * 4);
+    ctx.beginPath();
+    ctx.moveTo(a.x2, a.y2);
+    ctx.lineTo(head.hx1, head.hy1);
+    ctx.moveTo(a.x2, a.y2);
+    ctx.lineTo(head.hx2, head.hy2);
+    ctx.stroke();
+    return;
+  }
+
+  const size = fontSize(canvas);
+  ctx.font = `600 ${size}px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif`;
+  ctx.textBaseline = 'top';
+  ctx.lineWidth = Math.max(3, size * 0.25);
+  ctx.strokeStyle = '#ffffff';
+  ctx.strokeText(a.text, a.x, a.y);
+  ctx.fillStyle = a.color;
+  ctx.fillText(a.text, a.x, a.y);
+}
+
+function renderBoard(): void {
+  const ctx = nodes.board.getContext('2d');
+  if (!ctx || !baseImage) return;
+  ctx.clearRect(0, 0, nodes.board.width, nodes.board.height);
+  ctx.drawImage(baseImage, 0, 0);
+  for (const a of current?.annotations ?? []) drawAnnotation(ctx, nodes.board, a);
+  if (draft) drawAnnotation(ctx, nodes.board, draft);
+}
+
+function loadBaseImage(src: string): void {
+  const img = new Image();
+  img.onload = () => {
+    baseImage = img;
+    nodes.board.width = img.naturalWidth;
+    nodes.board.height = img.naturalHeight;
+    renderBoard();
+  };
+  img.src = src;
+}
+
+function pointerNatural(event: MouseEvent): { x: number; y: number } {
+  const rect = nodes.board.getBoundingClientRect();
+  return toNatural(
+    event.clientX - rect.left,
+    event.clientY - rect.top,
+    rect.width,
+    rect.height,
+    nodes.board.width,
+    nodes.board.height,
+  );
+}
+
+function syncToolActive(): void {
+  for (const btn of toolButtons) btn.classList.toggle('active', btn.dataset.tool === tool);
+}
+
+function cancelText(): void {
+  textPos = null;
+  nodes.textInput.hidden = true;
+}
+
+async function persist(): Promise<void> {
+  if (!current) return;
+  current.note = nodes.note.value;
+  current.acceptance = nodes.acceptance.value;
+  await saveCapture(current);
+}
+
+function render(capture: Capture | null): void {
+  current = capture;
+  cancelText();
+  draft = null;
+  drawing = false;
+
+  if (!capture) {
+    nodes.empty.hidden = false;
+    nodes.file.disabled = true;
+    nodes.note.value = '';
+    nodes.acceptance.value = '';
+    return;
+  }
+
+  nodes.empty.hidden = true;
+  nodes.selector.textContent = capture.anchor.selector;
+  nodes.page.textContent = `${capture.page.url} · ${capture.page.viewport.width}×${capture.page.viewport.height} @${capture.page.dpr}x`;
+
+  const component = capture.anchor.component;
+  const stack = component?.stack ?? [];
+  nodes.componentRow.hidden = stack.length === 0;
+  nodes.component.textContent = stack.slice(0, 6).join(' ← ');
+
+  const source = component?.source;
+  nodes.sourceRow.hidden = !source;
+  nodes.source.textContent = source ? `${source.fileName}:${source.lineNumber}` : '';
+
+  nodes.note.value = capture.note ?? '';
+  nodes.acceptance.value = capture.acceptance ?? '';
+  nodes.file.disabled = false;
+
+  if (capture.screenshot) loadBaseImage(capture.screenshot);
+}
+
+/** Compose base image + annotations into one PNG data URL. */
+function composeAnnotated(): string | null {
+  if (!baseImage) return current?.screenshot ?? null;
+  const c = document.createElement('canvas');
+  c.width = baseImage.naturalWidth;
+  c.height = baseImage.naturalHeight;
+  const ctx = c.getContext('2d');
+  if (!ctx) return current?.screenshot ?? null;
+  ctx.drawImage(baseImage, 0, 0);
+  for (const a of current?.annotations ?? []) drawAnnotation(ctx, c, a);
+  return c.toDataURL('png');
+}
+
+// --- Board interaction -------------------------------------------------------
+
+nodes.board.addEventListener('mousedown', (event) => {
+  if (!current) return;
+  event.preventDefault();
+  const point = pointerNatural(event);
+
+  if (tool === 'text') {
+    textPos = point;
+    const rect = nodes.board.getBoundingClientRect();
+    nodes.textInput.hidden = false;
+    nodes.textInput.style.left = `${(point.x / nodes.board.width) * rect.width}px`;
+    nodes.textInput.style.top = `${(point.y / nodes.board.height) * rect.height}px`;
+    nodes.textInput.value = '';
+    nodes.textInput.focus();
+    return;
+  }
+
+  drawing = true;
+  draftStart = point;
+  draft =
+    tool === 'rect'
+      ? { type: 'rect', x: point.x, y: point.y, w: 0, h: 0, color: ANNOTATE_COLOR }
+      : { type: 'arrow', x1: point.x, y1: point.y, x2: point.x, y2: point.y, color: ANNOTATE_COLOR };
+});
+
+nodes.board.addEventListener('mousemove', (event) => {
+  if (!drawing || !draft) return;
+  const point = pointerNatural(event);
+  if (draft.type === 'rect') {
+    draft = { type: 'rect', ...normalizeRect(draftStart.x, draftStart.y, point.x, point.y), color: ANNOTATE_COLOR };
+  } else if (draft.type === 'arrow') {
+    draft = { type: 'arrow', x1: draftStart.x, y1: draftStart.y, x2: point.x, y2: point.y, color: ANNOTATE_COLOR };
+  }
+  renderBoard();
+});
+
+window.addEventListener('mouseup', () => {
+  if (!drawing || !current) return;
+  drawing = false;
+  if (draft) {
+    const valid =
+      draft.type === 'rect'
+        ? draft.w > 2 && draft.h > 2
+        : draft.type === 'arrow'
+          ? Math.hypot(draft.x2 - draft.x1, draft.y2 - draft.y1) > 2
+          : true;
+    if (valid) {
+      current.annotations.push(roundAnnotation(draft));
+      void persist();
+    }
+  }
+  draft = null;
+  renderBoard();
+});
+
+function roundAnnotation(a: Annotation): Annotation {
+  if (a.type === 'rect') return { ...a, x: round1(a.x), y: round1(a.y), w: round1(a.w), h: round1(a.h) };
+  if (a.type === 'arrow') {
+    return { ...a, x1: round1(a.x1), y1: round1(a.y1), x2: round1(a.x2), y2: round1(a.y2) };
+  }
+  return { ...a, x: round1(a.x), y: round1(a.y) };
+}
+
+function commitText(): void {
+  if (!current || !textPos) return;
+  const text = nodes.textInput.value.trim();
+  if (text) {
+    current.annotations.push({ type: 'text', x: round1(textPos.x), y: round1(textPos.y), text, color: ANNOTATE_COLOR });
+    void persist();
+  }
+  cancelText();
+  renderBoard();
+}
+
+nodes.textInput.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    commitText();
+  } else if (event.key === 'Escape') {
+    cancelText();
+    renderBoard();
+  }
+});
+
+nodes.textInput.addEventListener('blur', commitText);
+
+// --- Wiring ------------------------------------------------------------------
+
+let noteTimer = 0;
+function scheduleNoteSave(): void {
+  window.clearTimeout(noteTimer);
+  noteTimer = window.setTimeout(() => void persist(), 400);
+}
+nodes.note.addEventListener('input', scheduleNoteSave);
+nodes.acceptance.addEventListener('input', scheduleNoteSave);
+
+// --- Zoom & focus ------------------------------------------------------------
+
+let zoom: 'fit' | '100' = 'fit';
+let focused = false;
+
+function syncZoom(): void {
+  const oneToOne = zoom === '100';
+  nodes.wrap.classList.toggle('zoom-100', oneToOne);
+  nodes.zoom.textContent = oneToOne ? '原始尺寸' : '适应';
+  nodes.zoom.classList.toggle('active', oneToOne);
+}
+
+function syncFocus(): void {
+  document.querySelector('main')?.classList.toggle('focus', focused);
+  nodes.focus.textContent = focused ? '退出专注' : '专注';
+  nodes.focus.classList.toggle('active', focused);
+  nodes.hint.textContent = focused
+    ? '专注模式 · F 退出后可填写批注'
+    : '拖拽绘制 · 文字工具点一下再输入 · Esc 取消';
+}
+
+nodes.zoom.addEventListener('click', () => {
+  zoom = zoom === 'fit' ? '100' : 'fit';
+  syncZoom();
+});
+
+nodes.focus.addEventListener('click', () => {
+  focused = !focused;
+  syncFocus();
+});
+
+for (const btn of toolButtons) {
+  btn.addEventListener('click', () => {
+    const next = btn.dataset.tool;
+    if (next === 'rect' || next === 'arrow' || next === 'text') {
+      tool = next;
+      cancelText();
+      syncToolActive();
+    }
+  });
+}
+
+nodes.undo.addEventListener('click', () => {
+  if (!current || current.annotations.length === 0) return;
+  current.annotations.pop();
+  void persist();
+  renderBoard();
+});
+
+nodes.clear.addEventListener('click', () => {
+  if (!current || current.annotations.length === 0) return;
+  current.annotations = [];
+  void persist();
+  renderBoard();
+});
+
+nodes.close.addEventListener('click', () => window.close());
+
+document.addEventListener('keydown', (event) => {
+  if (
+    event.target instanceof HTMLTextAreaElement ||
+    event.target instanceof HTMLInputElement ||
+    event.target instanceof HTMLSelectElement
+  ) {
+    return;
+  }
+  const key = event.key.toLowerCase();
+  if (key === 'r' || key === 'a' || key === 't') {
+    tool = key === 'r' ? 'rect' : key === 'a' ? 'arrow' : 'text';
+    cancelText();
+    syncToolActive();
+    return;
+  }
+  if (key === 'f') {
+    focused = !focused;
+    syncFocus();
+    return;
+  }
+  if (key === '0') {
+    zoom = zoom === 'fit' ? '100' : 'fit';
+    syncZoom();
+  }
+});
+
+// --- Assignee ----------------------------------------------------------------
+
+let participants: ParticipantRef[] = [];
+
+function participantKey(participant: ParticipantRef): string {
+  return `${participant.type}:${participant.id}`;
+}
+
+/**
+ * Roster comes from zeus. A failure is surfaced next to the dropdown but never
+ * blocks filing: an unassigned card is legal and stays the default.
+ */
+async function loadParticipants(): Promise<void> {
+  const hint = nodes.assigneeHint;
+  const fail = (message: string): void => {
+    participants = [];
+    hint.textContent = message;
+    hint.dataset.state = 'err';
+  };
+
+  try {
+    const result = (await chrome.runtime.sendMessage({ type: 'nudge.list-participants' })) as
+      | { ok: boolean; participants?: ParticipantRef[]; error?: string }
+      | undefined;
+    if (!result?.ok) {
+      fail(result?.error ?? '参与者列表拉取失败');
+      return;
+    }
+    participants = result.participants ?? [];
+    if (participants.length === 0) {
+      hint.textContent = 'zeus 里还没有可指派的岗位';
+      hint.dataset.state = 'ok';
+      return;
+    }
+    for (const participant of participants) {
+      const option = document.createElement('option');
+      option.value = participantKey(participant);
+      option.textContent = `${participant.name}（${participant.type}）`;
+      nodes.assignee.append(option);
+    }
+    hint.textContent = `${participants.length} 个可选`;
+    hint.dataset.state = 'ok';
+  } catch (error) {
+    fail(String(error));
+  }
+}
+
+function selectedAssignee(): ParticipantRef | null {
+  const key = nodes.assignee.value;
+  return participants.find((participant) => participantKey(participant) === key) ?? null;
+}
+
+/**
+ * Write the annotated PNG into the Downloads folder and return its absolute
+ * path. zeus has no artifact upload endpoint, so the path in the card body is
+ * the only way the agent (same machine) can open the picture.
+ */
+async function saveShotLocally(dataUrl: string, capture: Capture): Promise<string | null> {
+  if (!chrome.downloads) return null;
+  let objectUrl: string | null = null;
+  try {
+    const blob = await (await fetch(dataUrl)).blob();
+    objectUrl = URL.createObjectURL(blob);
+    const id = await chrome.downloads.download({
+      url: objectUrl,
+      filename: `nudge/${shotFileName(capture.anchor.selector, capture.capturedAt)}`,
+      saveAs: false,
+    });
+    for (let i = 0; i < 20; i += 1) {
+      const [item] = await chrome.downloads.search({ id });
+      if (item?.state === 'complete' && item.filename) return item.filename;
+      if (item?.state === 'interrupted') return null;
+      await new Promise((resolve) => window.setTimeout(resolve, 150));
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+  }
+}
+
+async function submit(capture: Capture, cfg: Settings): Promise<void> {
+  const note = nodes.note.value;
+  const repo = cfg.defaultRepo.trim();
+  nodes.file.disabled = true;
+
+  setStatus('保存截图…');
+  const annotated = composeAnnotated();
+  const shotPath = annotated ? await saveShotLocally(annotated, capture) : null;
+
+  setStatus('提交中…');
+  const payload = {
+    title: titleFor(capture, note),
+    description: buildDescription(capture, note, repo, shotPath),
+    acceptance: nodes.acceptance.value.trim(),
+    assignee: selectedAssignee(),
+  };
+
+  try {
+    const result = (await chrome.runtime.sendMessage({ type: 'nudge.create-card', payload })) as
+      | { ok: boolean; id?: string; error?: string }
+      | undefined;
+    if (result?.ok) {
+      const created = `已创建 ${result.id ?? ''}`.trim();
+      const suffix = shotPath ? '' : '（截图未保存）';
+      setStatus(created + suffix, shotPath ? 'ok' : 'err');
+      if (cfg.autoOpenBoard) {
+        // Open only after the card exists: a failed create must never land the
+        // user on an empty board wondering what happened.
+        try {
+          await chrome.tabs.create({ url: boardUrl(cfg.zeusBaseUrl) });
+        } catch (error) {
+          setStatus(`${created}${suffix}，看板未打开：${String(error)}`, 'err');
+        }
+      }
+    } else {
+      setStatus(result?.error ?? '创建失败', 'err');
+      nodes.file.disabled = false;
+    }
+  } catch (error) {
+    setStatus(String(error), 'err');
+    nodes.file.disabled = false;
+  }
+}
+
+nodes.file.addEventListener('click', () => {
+  if (!current || !settings) return;
+  void submit(current, settings);
+});
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !(CAPTURE_KEY in changes)) return;
+  const next = (changes[CAPTURE_KEY]?.newValue as Partial<Capture> | undefined) ?? null;
+  if (current && next && next.capturedAt === current.capturedAt) return;
+  render(next ? ({ ...next, annotations: next.annotations ?? [] } as Capture) : null);
+});
+
+async function init(): Promise<void> {
+  syncToolActive();
+  syncZoom();
+  syncFocus();
+  settings = await loadSettings();
+  render(await loadCapture());
+  void loadParticipants();
+}
+
+void init();
+
+export {};

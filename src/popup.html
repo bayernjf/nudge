@@ -11,6 +11,14 @@
       <span class="tagline">截图 · 选中 · 建卡</span>
     </header>
 
+    <section id="shotRow" hidden>
+      <button id="openEditor" type="button" class="primary wide">打开批注编辑器</button>
+      <div class="thumb-wrap">
+        <img id="thumb" alt="最近一次截图" />
+      </div>
+      <p id="shotMeta" class="shot-meta"></p>
+    </section>
+
     <section id="capture" hidden>
       <div class="row">
         <span class="label">元素</span>
@@ -32,19 +40,8 @@
 
     <p id="empty" class="empty">还没有抓取。点下面的按钮，然后在页面上点一个元素。</p>
 
-    <label class="field">
-      <span>批注</span>
-      <textarea id="note" rows="3" placeholder="这个按钮和输入框贴在一起了，视觉上应该有明显分组"></textarea>
-    </label>
-
-    <label class="field">
-      <span>验收标准</span>
-      <textarea id="acceptance" rows="2" placeholder="两者之间应该看得出层级分隔"></textarea>
-    </label>
-
     <div class="actions">
       <button id="pick" type="button">开始选取</button>
-      <button id="file" type="button" class="primary" disabled>创建卡片</button>
     </div>
 
     <p id="status" class="status" role="status"></p>
@@ -53,7 +50,7 @@
       <summary>连接设置</summary>
       <label class="field">
         <span>zeus 地址</span>
-        <input id="zeusBaseUrl" type="text" placeholder="http://127.0.0.1:8788" />
+        <input id="zeusBaseUrl" type="text" placeholder="http://127.0.0.1:8787" />
       </label>
       <label class="field">
         <span>zeus token</span>
@@ -62,6 +59,10 @@
       <label class="field">
         <span>默认 repo</span>
         <input id="defaultRepo" type="text" placeholder="zeus" />
+      </label>
+      <label class="field check">
+        <input id="autoOpenBoard" type="checkbox" />
+        <span>建卡成功后自动打开看板</span>
       </label>
       <button id="saveSettings" type="button">保存</button>
     </details>
