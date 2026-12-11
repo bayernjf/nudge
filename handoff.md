@@ -21,6 +21,8 @@
 
 `0.1.0` 骨架已跑通，**已与 zeus 真机联调**（建卡 201，看板可见，截图路径随卡走）。
 
+> 2026-12-12：已纳入 Tier 0 第一部分 MVP（建卡入口，执行项 `T0-M7`，跨仓闭环未验证）；Tier 仍为 2，是否升 Tier 0 待 owner 拍板。组合级登记见 `bayjf/docs/tier0/handoff.md`。
+
 已验证：
 
 - `npm run typecheck` 通过
