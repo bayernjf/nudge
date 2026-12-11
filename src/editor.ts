@@ -16,6 +16,7 @@ import {
   loadCapture,
   loadSettings,
   saveCapture,
+  shotFileName,
   titleFor,
   type Capture,
   type Settings,
@@ -390,35 +391,74 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
-nodes.file.addEventListener('click', () => {
-  if (!current || !settings) return;
+/**
+ * Write the annotated PNG into the Downloads folder and return its absolute
+ * path. zeus has no artifact upload endpoint, so the path in the card body is
+ * the only way the agent (same machine) can open the picture.
+ */
+async function saveShotLocally(dataUrl: string, capture: Capture): Promise<string | null> {
+  if (!chrome.downloads) return null;
+  let objectUrl: string | null = null;
+  try {
+    const blob = await (await fetch(dataUrl)).blob();
+    objectUrl = URL.createObjectURL(blob);
+    const id = await chrome.downloads.download({
+      url: objectUrl,
+      filename: `nudge/${shotFileName(capture.anchor.selector, capture.capturedAt)}`,
+      saveAs: false,
+    });
+    for (let i = 0; i < 20; i += 1) {
+      const [item] = await chrome.downloads.search({ id });
+      if (item?.state === 'complete' && item.filename) return item.filename;
+      if (item?.state === 'interrupted') return null;
+      await new Promise((resolve) => window.setTimeout(resolve, 150));
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+  }
+}
+
+async function submit(capture: Capture, cfg: Settings): Promise<void> {
   const note = nodes.note.value;
-  const repo = settings.defaultRepo.trim();
+  const repo = cfg.defaultRepo.trim();
+  nodes.file.disabled = true;
+
+  setStatus('保存截图…');
+  const annotated = composeAnnotated();
+  const shotPath = annotated ? await saveShotLocally(annotated, capture) : null;
+
+  setStatus('提交中…');
   const payload = {
-    title: titleFor(current, note),
-    description: buildDescription(current, note, repo),
+    title: titleFor(capture, note),
+    description: buildDescription(capture, note, repo, shotPath),
     acceptance: nodes.acceptance.value.trim(),
     assignee: null,
     repo,
-    screenshot: composeAnnotated(),
   };
 
-  nodes.file.disabled = true;
-  setStatus('提交中…');
-  void chrome.runtime
-    .sendMessage({ type: 'nudge.create-card', payload })
-    .then((result: { ok: boolean; id?: string; error?: string }) => {
-      if (result?.ok) {
-        setStatus(`已创建 ${result.id ?? ''}`.trim(), 'ok');
-      } else {
-        setStatus(result?.error ?? '创建失败', 'err');
-        nodes.file.disabled = false;
-      }
-    })
-    .catch((error: unknown) => {
-      setStatus(String(error), 'err');
+  try {
+    const result = (await chrome.runtime.sendMessage({ type: 'nudge.create-card', payload })) as
+      | { ok: boolean; id?: string; error?: string }
+      | undefined;
+    if (result?.ok) {
+      const suffix = shotPath ? '' : '（截图未保存）';
+      setStatus(`已创建 ${result.id ?? ''}`.trim() + suffix, shotPath ? 'ok' : 'err');
+    } else {
+      setStatus(result?.error ?? '创建失败', 'err');
       nodes.file.disabled = false;
-    });
+    }
+  } catch (error) {
+    setStatus(String(error), 'err');
+    nodes.file.disabled = false;
+  }
+}
+
+nodes.file.addEventListener('click', () => {
+  if (!current || !settings) return;
+  void submit(current, settings);
 });
 
 chrome.storage.onChanged.addListener((changes, area) => {

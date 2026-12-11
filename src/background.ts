@@ -128,7 +128,7 @@ async function createCard(payload: CreateCardMessage['payload']): Promise<{ ok: 
   };
   if (payload.acceptance) body.acceptance = payload.acceptance;
   if (payload.assignee) body.assignee = payload.assignee;
-  if (payload.repo) body.description = `${payload.description}\n\nrepo: \`${payload.repo}\``;
+  // repo 不再追加：buildDescription 已在锚点块写入 `- repo：`，且 zeus 会忽略 body.repo。
 
   let response: Response;
   try {

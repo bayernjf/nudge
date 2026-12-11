@@ -66,8 +66,19 @@ export async function saveSettings(settings: Settings): Promise<void> {
   await chrome.storage.local.set({ [SETTINGS_KEY]: settings });
 }
 
-/** Human-readable body: everything a reader needs to get to the same element. */
-export function buildDescription(capture: Capture, note: string, repo: string): string {
+/**
+ * Human-readable body: everything a reader needs to get to the same element.
+ *
+ * zeus drops unknown fields, so the annotated screenshot never travels with the
+ * card. It is downloaded next to the user's Downloads folder instead and the
+ * absolute path is written here — the agent shares this machine and can open it.
+ */
+export function buildDescription(
+  capture: Capture,
+  note: string,
+  repo: string,
+  screenshotPath?: string | null,
+): string {
   const lines: string[] = [];
   const trimmed = note.trim();
   if (trimmed) lines.push(trimmed, '');
@@ -80,6 +91,11 @@ export function buildDescription(capture: Capture, note: string, repo: string): 
     `- 视口：${capture.page.viewport.width}×${capture.page.viewport.height} @${capture.page.dpr}x · ${capture.page.theme}`,
   );
   if (repo) lines.push(`- repo：${repo}`);
+
+  if (screenshotPath) {
+    lines.push('', '### 截图');
+    lines.push(screenshotPath);
+  }
 
   const component = capture.anchor.component;
   if (component && component.stack.length > 0) {
@@ -97,6 +113,21 @@ export function buildDescription(capture: Capture, note: string, repo: string): 
   }
 
   return lines.join('\n');
+}
+
+/** File name inside the Downloads folder: `<stamp>-<selector slug>.png`. */
+export function shotFileName(selector: string, capturedAt: string): string {
+  const slug =
+    selector
+      .replace(/[^a-zA-Z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40) || 'element';
+  const at = new Date(capturedAt);
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  const stamp = Number.isNaN(at.getTime())
+    ? 'unknown'
+    : `${at.getFullYear()}${pad(at.getMonth() + 1)}${pad(at.getDate())}-${pad(at.getHours())}${pad(at.getMinutes())}${pad(at.getSeconds())}`;
+  return `${stamp}-${slug}.png`;
 }
 
 /** Card title: first line of the note, else the element text, else its selector. */
