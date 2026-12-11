@@ -6,6 +6,7 @@
 | [`../AGENTS.md`](../AGENTS.md) | 工程硬约束、验证命令、Git 规则 | 改代码前 |
 | [`../handoff.md`](../handoff.md) | 当前状态、唯一活跃待办 | 接手时、收尾时 |
 | [`anchor-design.md`](./anchor-design.md) | 锚点字段与降级链的设计取舍 | 改 selector 策略时 |
+| [`archive/handoff-2026-12.md`](./archive/handoff-2026-12.md) | 已移出「最近变更」的历史条目 | 查更早的变更时 |
 
 ## 约定
 

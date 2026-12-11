@@ -9,9 +9,9 @@
 <!-- tier:todos v1 -->
 | id | title | status | priority | owner | next | evidence | updated |
 |---|---|---|---|---|---|---|---|
-| ND-01 | 与 zeus 真机联调建卡 | open | p1 | self | 配 token 后建一张真卡，确认返回 201 且看板可见；同时核对合成 PNG 是否被 board 接收 | `src/background.ts` | 2026-12-12 |
+| ND-01 | 与 zeus 真机联调建卡 | open | p1 | self | 配 token 后建一张真卡，确认返回 201 且看板可见；地址填 `http://127.0.0.1:8790`（默认 8787 无监听，compose 8783 库里没有 board 表）；「合成 PNG 是否被 board 接收」不是待核对项，见「联调前置」 | `src/background.ts` | 2026-12-12 |
 | ND-02 | assignee 下拉接 /participants | open | p2 | self | popup 拉 `GET /api/v1/board/participants`，选填 | — | 2026-12-11 |
-| ND-03 | 截图与画布批注 | done | p2 | self | 真机复验通过：截图/框/箭头/文字标注/撤销/清空/批注持久化；合成 PNG 随卡核对移交 ND-01 | `src/editor.ts`、`src/background.ts`、`src/annotate.ts` | 2026-12-12 |
+| ND-03 | 截图与画布批注 | done | p2 | self | 真机复验通过：截图/框/箭头/文字标注/撤销/清空/批注持久化；合成 PNG 的去向见「当前状态」缺口段，不在本项范围 | `src/editor.ts`、`src/background.ts`、`src/annotate.ts` | 2026-12-12 |
 | ND-04 | 建卡请求契约测试 | open | p3 | self | 用 zeus 的 `CreateBoardTaskInput` 校验请求体，防字段漂移 | — | 2026-12-11 |
 | ND-05 | 编辑器画布缩放 | done | p3 | self | 「适应 / 原始尺寸」切换（键 0）+ 专注模式隐藏侧栏（键 F）均真机验证 | `src/editor.ts`、`src/editor.css` | 2026-12-12 |
 <!-- /tier:todos -->
@@ -40,9 +40,24 @@
 
 未实现 / 待复验：
 
-- 合成截图随卡被 board 接收（待 ND-01 联调核对；zeus 当前无 artifact 上传端点）
+- 合成截图不随卡走：扩展建卡只发 `title / description / status / acceptance / assignee`（repo 拼进 description），合成 PNG 只留在 `chrome.storage.local`（popup 缩略图与编辑器画布用）；zeus 建卡路由只挑白名单字段（`board-v1.ts`：`title / description / acceptance / status / assignee / origin / dependsOn`），且没有 artifact 上传端点 → agent 拿到的只有文字锚点 + description。要么接受这个缺口，要么另立上传方案（属 zeus 侧新增能力，不在本仓范围）
 - assignee 选择（ND-02）
 - 建卡成功后自动打开看板
+
+### 联调前置（2026-12-12 逐条核实）
+
+ND-01 真机联调前这几条必须成立，已逐条核过：
+
+| 事实 | 核实结果 | 对 ND-01 的影响 |
+|---|---|---|
+| hub service credential TTL | **900 秒**（`model-hub/apps/hub/src/routes/pub.ts` 的 `SERVICE_CREDENTIAL_TTL_SECONDS`） | 「手工粘 JWT、不做自动刷新」不成立——15 分钟即过期 |
+| JWT 签发入口 | `GET /pub/v1/service-credentials`，用 hub **project token** 认证（`projectRepo.authenticateToken`），按需 mint、不落库 | 要走 service credential，扩展得持有 hub project token，且每次建卡前现取 |
+| hub 签名密钥 | 运行中的 hub 容器**未配** `SERVICE_IDENTITY_SIGNING_KEY` | 该端点现在返回 503 `service identity signing is not configured` |
+| hub 授权记录 | `service_credentials` 表 **0 行** | 还没有任何 `zeus:board:write` 授权，要先在 hub 管理台建 |
+| zeus 验签开关 | `SERVICE_IDENTITY_VERIFY_KEY` **未配**（`serve.ts` 只在该 env 存在时注入 `serviceIdentityVerifyKey`） | 即使 hub 侧齐了，zeus 侧现在也只认 operator token |
+| 建卡目标 | 默认 `http://127.0.0.1:8787` **无监听**；Tier0 真身是 launchd `8790`（持久 SQLite）；compose 实例在 `8783`，其库里没有 `board_tasks` 表 | 扩展设置里地址须填 `http://127.0.0.1:8790` |
+| 现成可用凭证 | zeus 的 operator bearer（`ZEUS_INTERNAL_TOKEN`），无过期 | 能立刻联调；代价是扩展里存的是 zeus 全量高权限长期凭证 |
+| CORS | manifest `host_permissions` 已含 `http://127.0.0.1/*` | 预期不是阻塞项，以真机联调实测为准 |
 
 ## 文档地图
 
@@ -52,8 +67,6 @@
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
-| 2026-12-11 | 初始骨架：MV3 + 点选 + 锚点 + 建卡链路 | `9889330` |
-| 2026-12-11 | 默认 zeus 端口校正为 8787（与 `DEFAULT_HTTP_PORT` 一致） | `b57e545` |
 | 2026-12-11 | 可见视口截图 + 画布批注（框/箭头/文字/撤销/清空）与持久化 | `b94782a` |
 | 2026-12-12 | 修批注被 storage round-trip 清空；补 `acceptance` 字段与输入防抖持久化；旧数据空值兜底 | `de5054c` |
 | 2026-12-12 | 批注从 popup 搬到独立 editor 标签页（popup 340px 下截图仅 ~11% 缩放，框选精度不可用） | `5fae217` |
