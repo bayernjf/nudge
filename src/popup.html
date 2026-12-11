@@ -12,18 +12,11 @@
     </header>
 
     <section id="shotRow" hidden>
-      <div class="tool-row" role="toolbar" aria-label="批注工具">
-        <button type="button" class="tool-btn" data-tool="rect" title="矩形框">框选</button>
-        <button type="button" class="tool-btn" data-tool="arrow" title="箭头">箭头</button>
-        <button type="button" class="tool-btn" data-tool="text" title="文字">文字</button>
-        <span class="tool-spacer"></span>
-        <button type="button" id="undo" title="撤销上一条">撤销</button>
-        <button type="button" id="clear" title="清空全部批注">清空</button>
+      <button id="openEditor" type="button" class="primary wide">打开批注编辑器</button>
+      <div class="thumb-wrap">
+        <img id="thumb" alt="最近一次截图" />
       </div>
-      <div class="board-wrap">
-        <canvas id="board"></canvas>
-        <input id="textInput" type="text" hidden autocomplete="off" spellcheck="false" />
-      </div>
+      <p id="shotMeta" class="shot-meta"></p>
     </section>
 
     <section id="capture" hidden>
@@ -47,19 +40,8 @@
 
     <p id="empty" class="empty">还没有抓取。点下面的按钮，然后在页面上点一个元素。</p>
 
-    <label class="field">
-      <span>批注</span>
-      <textarea id="note" rows="3" placeholder="这个按钮和输入框贴在一起了，视觉上应该有明显分组"></textarea>
-    </label>
-
-    <label class="field">
-      <span>验收标准</span>
-      <textarea id="acceptance" rows="2" placeholder="两者之间应该看得出层级分隔"></textarea>
-    </label>
-
     <div class="actions">
       <button id="pick" type="button">开始选取</button>
-      <button id="file" type="button" class="primary" disabled>创建卡片</button>
     </div>
 
     <p id="status" class="status" role="status"></p>

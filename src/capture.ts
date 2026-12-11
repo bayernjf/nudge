@@ -1,0 +1,107 @@
+/**
+ * Capture model, storage access and card-body builders shared by the popup and
+ * the editor page. No DOM here: every function is pure or storage-only.
+ */
+
+import type { Annotation } from './annotate.js';
+
+export interface Anchor {
+  selector: string;
+  tag: string;
+  text: string;
+  attrs: Record<string, string>;
+  rect: { x: number; y: number; width: number; height: number };
+  styles: Record<string, string>;
+  component: { stack: string[]; source: { fileName: string; lineNumber: number } | null } | null;
+}
+
+export interface Capture {
+  anchor: Anchor;
+  page: {
+    url: string;
+    title: string;
+    viewport: { width: number; height: number };
+    dpr: number;
+    theme: 'light' | 'dark' | 'unknown';
+  };
+  note: string;
+  acceptance: string;
+  screenshot: string | null;
+  annotations: Annotation[];
+  capturedAt: string;
+}
+
+export interface Settings {
+  zeusBaseUrl: string;
+  zeusToken: string;
+  defaultRepo: string;
+}
+
+export const SETTINGS_KEY = 'nudge.settings';
+export const CAPTURE_KEY = 'nudge.lastCapture';
+
+export const DEFAULTS: Settings = {
+  zeusBaseUrl: 'http://127.0.0.1:8787',
+  zeusToken: '',
+  defaultRepo: '',
+};
+
+export async function loadCapture(): Promise<Capture | null> {
+  const stored = (await chrome.storage.local.get([CAPTURE_KEY])) as Record<string, unknown>;
+  const found = (stored[CAPTURE_KEY] as Partial<Capture> | undefined) ?? null;
+  if (!found) return null;
+  return { ...found, annotations: found.annotations ?? [] } as Capture;
+}
+
+export async function saveCapture(capture: Capture): Promise<void> {
+  await chrome.storage.local.set({ [CAPTURE_KEY]: capture });
+}
+
+export async function loadSettings(): Promise<Settings> {
+  const stored = (await chrome.storage.local.get([SETTINGS_KEY])) as Record<string, unknown>;
+  return { ...DEFAULTS, ...((stored[SETTINGS_KEY] as Partial<Settings> | undefined) ?? {}) };
+}
+
+export async function saveSettings(settings: Settings): Promise<void> {
+  await chrome.storage.local.set({ [SETTINGS_KEY]: settings });
+}
+
+/** Human-readable body: everything a reader needs to get to the same element. */
+export function buildDescription(capture: Capture, note: string, repo: string): string {
+  const lines: string[] = [];
+  const trimmed = note.trim();
+  if (trimmed) lines.push(trimmed, '');
+
+  lines.push('### 锚点');
+  lines.push(`- 页面：${capture.page.url}`);
+  lines.push(`- 元素：\`${capture.anchor.selector}\`（${capture.anchor.tag}）`);
+  if (capture.anchor.text) lines.push(`- 文本：${capture.anchor.text}`);
+  lines.push(
+    `- 视口：${capture.page.viewport.width}×${capture.page.viewport.height} @${capture.page.dpr}x · ${capture.page.theme}`,
+  );
+  if (repo) lines.push(`- repo：${repo}`);
+
+  const component = capture.anchor.component;
+  if (component && component.stack.length > 0) {
+    lines.push('', '### 组件');
+    lines.push(component.stack.slice(0, 6).join(' ← '));
+  }
+  if (component?.source) {
+    lines.push('', `### 源码\n${component.source.fileName}:${component.source.lineNumber}`);
+  }
+
+  const styles = Object.entries(capture.anchor.styles);
+  if (styles.length > 0) {
+    lines.push('', '### 计算样式');
+    for (const [key, value] of styles) lines.push(`- ${key}: ${value}`);
+  }
+
+  return lines.join('\n');
+}
+
+/** Card title: first line of the note, else the element text, else its selector. */
+export function titleFor(capture: Capture, note: string): string {
+  const first = note.trim().split('\n')[0] ?? '';
+  const base = first || capture.anchor.text.slice(0, 40) || capture.anchor.selector;
+  return base.length > 72 ? base.slice(0, 72) : base;
+}

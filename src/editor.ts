@@ -1,0 +1,394 @@
+/**
+ * Full-page annotation editor. The popup only captures; this page is where the
+ * screenshot is big enough to actually aim at a 40px button.
+ */
+
+import {
+  arrowWings,
+  normalizeRect,
+  round1,
+  toNatural,
+  type Annotation,
+} from './annotate.js';
+import {
+  CAPTURE_KEY,
+  buildDescription,
+  loadCapture,
+  loadSettings,
+  saveCapture,
+  titleFor,
+  type Capture,
+  type Settings,
+} from './capture.js';
+
+type Tool = 'rect' | 'arrow' | 'text';
+
+const ANNOTATE_COLOR = '#e5484d';
+
+function el<T extends HTMLElement>(id: string): T {
+  const found = document.getElementById(id);
+  if (!found) throw new Error(`missing #${id}`);
+  return found as T;
+}
+
+const nodes = {
+  board: el<HTMLCanvasElement>('board'),
+  textInput: el<HTMLInputElement>('textInput'),
+  empty: el<HTMLElement>('empty'),
+  selector: el<HTMLElement>('selector'),
+  componentRow: el<HTMLElement>('componentRow'),
+  component: el<HTMLElement>('component'),
+  sourceRow: el<HTMLElement>('sourceRow'),
+  source: el<HTMLElement>('source'),
+  page: el<HTMLElement>('page'),
+  note: el<HTMLTextAreaElement>('note'),
+  acceptance: el<HTMLTextAreaElement>('acceptance'),
+  file: el<HTMLButtonElement>('file'),
+  status: el<HTMLElement>('status'),
+  undo: el<HTMLButtonElement>('undo'),
+  clear: el<HTMLButtonElement>('clear'),
+  close: el<HTMLButtonElement>('close'),
+};
+
+const toolButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.tool-btn'));
+
+let current: Capture | null = null;
+let settings: Settings | null = null;
+let baseImage: HTMLImageElement | null = null;
+let tool: Tool = 'rect';
+let draft: Annotation | null = null;
+let drawing = false;
+let draftStart = { x: 0, y: 0 };
+let textPos: { x: number; y: number } | null = null;
+
+function setStatus(text: string, kind: 'ok' | 'err' | '' = ''): void {
+  nodes.status.textContent = text;
+  nodes.status.className = `status${kind ? ` ${kind}` : ''}`;
+}
+
+function lineWidth(canvas: HTMLCanvasElement): number {
+  return Math.max(2, canvas.width * 0.004);
+}
+
+function fontSize(canvas: HTMLCanvasElement): number {
+  return Math.max(14, canvas.height * 0.022);
+}
+
+function drawAnnotation(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, a: Annotation): void {
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  if (a.type === 'rect') {
+    ctx.lineWidth = lineWidth(canvas);
+    ctx.strokeStyle = a.color;
+    ctx.fillStyle = 'rgba(229, 72, 77, 0.12)';
+    ctx.fillRect(a.x, a.y, a.w, a.h);
+    ctx.strokeRect(a.x, a.y, a.w, a.h);
+    return;
+  }
+
+  if (a.type === 'arrow') {
+    const width = lineWidth(canvas);
+    ctx.lineWidth = width;
+    ctx.strokeStyle = a.color;
+    ctx.beginPath();
+    ctx.moveTo(a.x1, a.y1);
+    ctx.lineTo(a.x2, a.y2);
+    ctx.stroke();
+
+    const head = arrowWings(a.x1, a.y1, a.x2, a.y2, width * 4);
+    ctx.beginPath();
+    ctx.moveTo(a.x2, a.y2);
+    ctx.lineTo(head.hx1, head.hy1);
+    ctx.moveTo(a.x2, a.y2);
+    ctx.lineTo(head.hx2, head.hy2);
+    ctx.stroke();
+    return;
+  }
+
+  const size = fontSize(canvas);
+  ctx.font = `600 ${size}px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif`;
+  ctx.textBaseline = 'top';
+  ctx.lineWidth = Math.max(3, size * 0.25);
+  ctx.strokeStyle = '#ffffff';
+  ctx.strokeText(a.text, a.x, a.y);
+  ctx.fillStyle = a.color;
+  ctx.fillText(a.text, a.x, a.y);
+}
+
+function renderBoard(): void {
+  const ctx = nodes.board.getContext('2d');
+  if (!ctx || !baseImage) return;
+  ctx.clearRect(0, 0, nodes.board.width, nodes.board.height);
+  ctx.drawImage(baseImage, 0, 0);
+  for (const a of current?.annotations ?? []) drawAnnotation(ctx, nodes.board, a);
+  if (draft) drawAnnotation(ctx, nodes.board, draft);
+}
+
+function loadBaseImage(src: string): void {
+  const img = new Image();
+  img.onload = () => {
+    baseImage = img;
+    nodes.board.width = img.naturalWidth;
+    nodes.board.height = img.naturalHeight;
+    renderBoard();
+  };
+  img.src = src;
+}
+
+function pointerNatural(event: MouseEvent): { x: number; y: number } {
+  const rect = nodes.board.getBoundingClientRect();
+  return toNatural(
+    event.clientX - rect.left,
+    event.clientY - rect.top,
+    rect.width,
+    rect.height,
+    nodes.board.width,
+    nodes.board.height,
+  );
+}
+
+function syncToolActive(): void {
+  for (const btn of toolButtons) btn.classList.toggle('active', btn.dataset.tool === tool);
+}
+
+function cancelText(): void {
+  textPos = null;
+  nodes.textInput.hidden = true;
+}
+
+async function persist(): Promise<void> {
+  if (!current) return;
+  current.note = nodes.note.value;
+  current.acceptance = nodes.acceptance.value;
+  await saveCapture(current);
+}
+
+function render(capture: Capture | null): void {
+  current = capture;
+  cancelText();
+  draft = null;
+  drawing = false;
+
+  if (!capture) {
+    nodes.empty.hidden = false;
+    nodes.file.disabled = true;
+    nodes.note.value = '';
+    nodes.acceptance.value = '';
+    return;
+  }
+
+  nodes.empty.hidden = true;
+  nodes.selector.textContent = capture.anchor.selector;
+  nodes.page.textContent = `${capture.page.url} · ${capture.page.viewport.width}×${capture.page.viewport.height} @${capture.page.dpr}x`;
+
+  const component = capture.anchor.component;
+  const stack = component?.stack ?? [];
+  nodes.componentRow.hidden = stack.length === 0;
+  nodes.component.textContent = stack.slice(0, 6).join(' ← ');
+
+  const source = component?.source;
+  nodes.sourceRow.hidden = !source;
+  nodes.source.textContent = source ? `${source.fileName}:${source.lineNumber}` : '';
+
+  nodes.note.value = capture.note ?? '';
+  nodes.acceptance.value = capture.acceptance ?? '';
+  nodes.file.disabled = false;
+
+  if (capture.screenshot) loadBaseImage(capture.screenshot);
+}
+
+/** Compose base image + annotations into one PNG data URL. */
+function composeAnnotated(): string | null {
+  if (!baseImage) return current?.screenshot ?? null;
+  const c = document.createElement('canvas');
+  c.width = baseImage.naturalWidth;
+  c.height = baseImage.naturalHeight;
+  const ctx = c.getContext('2d');
+  if (!ctx) return current?.screenshot ?? null;
+  ctx.drawImage(baseImage, 0, 0);
+  for (const a of current?.annotations ?? []) drawAnnotation(ctx, c, a);
+  return c.toDataURL('png');
+}
+
+// --- Board interaction -------------------------------------------------------
+
+nodes.board.addEventListener('mousedown', (event) => {
+  if (!current) return;
+  event.preventDefault();
+  const point = pointerNatural(event);
+
+  if (tool === 'text') {
+    textPos = point;
+    const rect = nodes.board.getBoundingClientRect();
+    nodes.textInput.hidden = false;
+    nodes.textInput.style.left = `${(point.x / nodes.board.width) * rect.width}px`;
+    nodes.textInput.style.top = `${(point.y / nodes.board.height) * rect.height}px`;
+    nodes.textInput.value = '';
+    nodes.textInput.focus();
+    return;
+  }
+
+  drawing = true;
+  draftStart = point;
+  draft =
+    tool === 'rect'
+      ? { type: 'rect', x: point.x, y: point.y, w: 0, h: 0, color: ANNOTATE_COLOR }
+      : { type: 'arrow', x1: point.x, y1: point.y, x2: point.x, y2: point.y, color: ANNOTATE_COLOR };
+});
+
+nodes.board.addEventListener('mousemove', (event) => {
+  if (!drawing || !draft) return;
+  const point = pointerNatural(event);
+  if (draft.type === 'rect') {
+    draft = { type: 'rect', ...normalizeRect(draftStart.x, draftStart.y, point.x, point.y), color: ANNOTATE_COLOR };
+  } else if (draft.type === 'arrow') {
+    draft = { type: 'arrow', x1: draftStart.x, y1: draftStart.y, x2: point.x, y2: point.y, color: ANNOTATE_COLOR };
+  }
+  renderBoard();
+});
+
+window.addEventListener('mouseup', () => {
+  if (!drawing || !current) return;
+  drawing = false;
+  if (draft) {
+    const valid =
+      draft.type === 'rect'
+        ? draft.w > 2 && draft.h > 2
+        : draft.type === 'arrow'
+          ? Math.hypot(draft.x2 - draft.x1, draft.y2 - draft.y1) > 2
+          : true;
+    if (valid) {
+      current.annotations.push(roundAnnotation(draft));
+      void persist();
+    }
+  }
+  draft = null;
+  renderBoard();
+});
+
+function roundAnnotation(a: Annotation): Annotation {
+  if (a.type === 'rect') return { ...a, x: round1(a.x), y: round1(a.y), w: round1(a.w), h: round1(a.h) };
+  if (a.type === 'arrow') {
+    return { ...a, x1: round1(a.x1), y1: round1(a.y1), x2: round1(a.x2), y2: round1(a.y2) };
+  }
+  return { ...a, x: round1(a.x), y: round1(a.y) };
+}
+
+function commitText(): void {
+  if (!current || !textPos) return;
+  const text = nodes.textInput.value.trim();
+  if (text) {
+    current.annotations.push({ type: 'text', x: round1(textPos.x), y: round1(textPos.y), text, color: ANNOTATE_COLOR });
+    void persist();
+  }
+  cancelText();
+  renderBoard();
+}
+
+nodes.textInput.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    commitText();
+  } else if (event.key === 'Escape') {
+    cancelText();
+    renderBoard();
+  }
+});
+
+nodes.textInput.addEventListener('blur', commitText);
+
+// --- Wiring ------------------------------------------------------------------
+
+let noteTimer = 0;
+function scheduleNoteSave(): void {
+  window.clearTimeout(noteTimer);
+  noteTimer = window.setTimeout(() => void persist(), 400);
+}
+nodes.note.addEventListener('input', scheduleNoteSave);
+nodes.acceptance.addEventListener('input', scheduleNoteSave);
+
+for (const btn of toolButtons) {
+  btn.addEventListener('click', () => {
+    const next = btn.dataset.tool;
+    if (next === 'rect' || next === 'arrow' || next === 'text') {
+      tool = next;
+      cancelText();
+      syncToolActive();
+    }
+  });
+}
+
+nodes.undo.addEventListener('click', () => {
+  if (!current || current.annotations.length === 0) return;
+  current.annotations.pop();
+  void persist();
+  renderBoard();
+});
+
+nodes.clear.addEventListener('click', () => {
+  if (!current || current.annotations.length === 0) return;
+  current.annotations = [];
+  void persist();
+  renderBoard();
+});
+
+nodes.close.addEventListener('click', () => window.close());
+
+document.addEventListener('keydown', (event) => {
+  if (event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement) return;
+  const key = event.key.toLowerCase();
+  if (key === 'r' || key === 'a' || key === 't') {
+    tool = key === 'r' ? 'rect' : key === 'a' ? 'arrow' : 'text';
+    cancelText();
+    syncToolActive();
+  }
+});
+
+nodes.file.addEventListener('click', () => {
+  if (!current || !settings) return;
+  const note = nodes.note.value;
+  const repo = settings.defaultRepo.trim();
+  const payload = {
+    title: titleFor(current, note),
+    description: buildDescription(current, note, repo),
+    acceptance: nodes.acceptance.value.trim(),
+    assignee: null,
+    repo,
+    screenshot: composeAnnotated(),
+  };
+
+  nodes.file.disabled = true;
+  setStatus('提交中…');
+  void chrome.runtime
+    .sendMessage({ type: 'nudge.create-card', payload })
+    .then((result: { ok: boolean; id?: string; error?: string }) => {
+      if (result?.ok) {
+        setStatus(`已创建 ${result.id ?? ''}`.trim(), 'ok');
+      } else {
+        setStatus(result?.error ?? '创建失败', 'err');
+        nodes.file.disabled = false;
+      }
+    })
+    .catch((error: unknown) => {
+      setStatus(String(error), 'err');
+      nodes.file.disabled = false;
+    });
+});
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !(CAPTURE_KEY in changes)) return;
+  const next = (changes[CAPTURE_KEY]?.newValue as Partial<Capture> | undefined) ?? null;
+  if (current && next && next.capturedAt === current.capturedAt) return;
+  render(next ? ({ ...next, annotations: next.annotations ?? [] } as Capture) : null);
+});
+
+async function init(): Promise<void> {
+  syncToolActive();
+  settings = await loadSettings();
+  render(await loadCapture());
+}
+
+void init();
+
+export {};

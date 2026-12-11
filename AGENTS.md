@@ -23,7 +23,9 @@ nudge/
 │   ├── content.ts           # 自包含的选取器 + 锚点抓取（ESM，可被测试 import）
 │   ├── content-boot.js      # classic script 引导，dynamic import content.js
 │   ├── injected-main.js     # MAIN world：读 React fiber（isolated world 读不到）
-│   └── popup.html/.ts/.css  # 建卡表单与连接设置
+│   ├── popup.html/.ts/.css  # 抓取入口、锚点摘要、缩略图、连接设置
+│   ├── editor.html/.ts/.css # 全屏批注编辑器：画布 + 表单 + 建卡
+│   └── capture.ts           # Capture/Settings 模型、storage 读写、卡片正文拼装
 ├── tests/                   # node:test，import dist/content.js 的纯函数
 ├── docs/
 ├── .github/workflows/ci.yml
@@ -48,7 +50,8 @@ npm test             # build + node --test
 3. **React fiber 只能在 MAIN world 读。** content script 运行在 isolated world，`el.__reactFiber$…` 在那里不可见。任何 fiber 读取都必须走 `injected-main.js` + `postMessage`。
 4. **`content.js` 必须在 `web_accessible_resources` 里。** 否则 dynamic import 会被拦。
 5. **锚点必须走稳定性降级链。** 新增加的选择器策略要保证「不会因为一次构建就失效」，并在 `tests/` 里补纯函数用例。
-6. **失败不许静默。** 建卡、注入、存储失败都要在 popup 的 `#status` 里看得见。
+6. **失败不许静默。** 建卡、注入、存储失败都要在 `#status` 里看得见。
+7. **批注只能在 editor 页做，不要塞回 popup。** Chrome popup 上限 800×600，340px 宽度下 2716px 的截图只剩 ~11% 缩放，框选精度不可用。popup 负责抓取与入口，editor 负责编辑。
 
 ## Git
 
