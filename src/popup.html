@@ -11,6 +11,21 @@
       <span class="tagline">截图 · 选中 · 建卡</span>
     </header>
 
+    <section id="shotRow" hidden>
+      <div class="tool-row" role="toolbar" aria-label="批注工具">
+        <button type="button" class="tool-btn" data-tool="rect" title="矩形框">框选</button>
+        <button type="button" class="tool-btn" data-tool="arrow" title="箭头">箭头</button>
+        <button type="button" class="tool-btn" data-tool="text" title="文字">文字</button>
+        <span class="tool-spacer"></span>
+        <button type="button" id="undo" title="撤销上一条">撤销</button>
+        <button type="button" id="clear" title="清空全部批注">清空</button>
+      </div>
+      <div class="board-wrap">
+        <canvas id="board"></canvas>
+        <input id="textInput" type="text" hidden autocomplete="off" spellcheck="false" />
+      </div>
+    </section>
+
     <section id="capture" hidden>
       <div class="row">
         <span class="label">元素</span>

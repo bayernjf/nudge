@@ -47,8 +47,16 @@ async function startPicker(tabId: number): Promise<void> {
   });
 }
 
+async function activeTab(): Promise<chrome.tabs.Tab | null> {
+  // A service worker has no current window, so `currentWindow: true` matches
+  // nothing. Query active tabs across all windows; prefer an http(s) page over
+  // chrome:// / devtools:// internal tabs.
+  const tabs = await chrome.tabs.query({ active: true });
+  return tabs.find((t) => /^https?:/i.test(t.url ?? '')) ?? tabs[0] ?? null;
+}
+
 async function activeTabId(): Promise<number | null> {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const tab = await activeTab();
   return typeof tab?.id === 'number' ? tab.id : null;
 }
 
@@ -69,6 +77,7 @@ interface CreateCardMessage {
     acceptance: string;
     assignee: ParticipantRef | null;
     repo: string;
+    screenshot: string | null;
   };
 }
 
@@ -76,7 +85,30 @@ interface StartPickerMessage {
   type: 'nudge.start-picker';
 }
 
-type IncomingMessage = CreateCardMessage | StartPickerMessage;
+interface Anchor {
+  selector: string;
+  tag: string;
+  text: string;
+  attrs: Record<string, string>;
+  rect: { x: number; y: number; width: number; height: number };
+  styles: Record<string, string>;
+  component: { stack: string[]; source: { fileName: string; lineNumber: number } | null } | null;
+}
+
+interface PageContext {
+  url: string;
+  title: string;
+  viewport: { width: number; height: number };
+  dpr: number;
+  theme: 'light' | 'dark' | 'unknown';
+}
+
+interface CaptureMessage {
+  type: 'nudge.capture';
+  payload: { anchor: Anchor; page: PageContext };
+}
+
+type IncomingMessage = CreateCardMessage | StartPickerMessage | CaptureMessage;
 
 /** Compose a card body zeus will accept, keeping the anchor readable in Markdown. */
 function composeDescription(payload: CreateCardMessage['payload']): string {
@@ -131,6 +163,31 @@ chrome.runtime.onMessage.addListener((message: IncomingMessage, _sender, sendRes
       }
       try {
         await startPicker(tabId);
+        sendResponse({ ok: true });
+      } catch (error) {
+        sendResponse({ ok: false, error: String(error) });
+      }
+    })();
+    return true;
+  }
+
+  if (message?.type === 'nudge.capture') {
+    void (async () => {
+      try {
+        let screenshot: string | null = null;
+        const tab = await activeTab();
+        if (tab && typeof tab.windowId === 'number') {
+          screenshot = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' });
+        }
+        const capture = {
+          anchor: message.payload.anchor,
+          page: message.payload.page,
+          note: '',
+          screenshot,
+          annotations: [] as import('./annotate').Annotation[],
+          capturedAt: new Date().toISOString(),
+        };
+        await chrome.storage.local.set({ 'nudge.lastCapture': capture });
         sendResponse({ ok: true });
       } catch (error) {
         sendResponse({ ok: false, error: String(error) });

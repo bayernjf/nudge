@@ -11,7 +11,7 @@
 |---|---|---|---|---|---|---|---|
 | ND-01 | 与 zeus 真机联调建卡 | open | p1 | self | 配 token 后建一张真卡，确认返回 201 且看板可见 | `src/background.ts` | 2026-12-11 |
 | ND-02 | assignee 下拉接 /participants | open | p2 | self | popup 拉 `GET /api/v1/board/participants`，选填 | — | 2026-12-11 |
-| ND-03 | 截图与画布批注 | open | p2 | self | `captureVisibleTab` + canvas 覆盖层，图随卡上传或存本地路径 | — | 2026-12-11 |
+| ND-03 | 截图与画布批注 | in_progress | p2 | self | 真机复验：截图/框/箭头/撤销/清空已通过；文字标注呼出聚焦已实证，待在真实浏览器完成输入→回车落盘闭环；合成 PNG 随卡带走待 ND-01 联调核对 | `src/popup.ts`、`src/background.ts`、`src/annotate.ts` | 2026-12-11 |
 | ND-04 | 建卡请求契约测试 | open | p3 | self | 用 zeus 的 `CreateBoardTaskInput` 校验请求体，防字段漂移 | — | 2026-12-11 |
 <!-- /tier:todos -->
 
@@ -23,19 +23,22 @@
 
 - `npm run typecheck` 通过
 - `npm run build` 通过，产出 `dist/`（manifest、popup、注入脚本齐全）
-- `npm test` 7/7 通过（`isStableId` 6 例 + `cssEscapeAttr` 1 例）
+- `npm test` 11/11 通过（selector 7 例 + annotate 几何 4 例）
+- 真机（example.com）：截图预览、矩形框、箭头、撤销、清空均正常落盘并持久化
 
 已实现：
 
 - 元素点选与高亮（content.ts）
 - 锚点抓取：selector 降级链、组件栈、源码位置、计算样式、视口/DPR/主题
 - MAIN-world React fiber 探针（`injected-main.js`）
+- 可见视口截图（`captureVisibleTab`）+ popup 画布批注（框 / 箭头 / 文字 / 撤销 / 清空），批注随 capture 持久化，可合成单张 PNG
 - 建卡请求（`POST /api/v1/board/tasks`，status 固定 `backlog`）
 - 连接设置（zeus 地址 / token / 默认 repo）持久化到 `chrome.storage.local`
 
-未实现：
+未实现 / 待复验：
 
-- 截图与画布批注（ND-03）
+- 文字标注输入→回车落盘闭环（自动化环境 popup 失焦即关，未能肉眼复验；呼出聚焦已实证）
+- 合成截图随卡被 board 接收（待 ND-01 联调核对；zeus 当前无 artifact 上传端点）
 - assignee 选择（ND-02）
 - 建卡成功后自动打开看板
 
@@ -48,7 +51,8 @@
 | 日期 | 变更 | 提交 |
 |---|---|---|
 | 2026-12-11 | 初始骨架：MV3 + 点选 + 锚点 + 建卡链路 | `9889330` |
-| 2026-12-11 | 默认 zeus 端口校正为 8787（与 `DEFAULT_HTTP_PORT` 一致） | 本次 |
+| 2026-12-11 | 默认 zeus 端口校正为 8787（与 `DEFAULT_HTTP_PORT` 一致） | `b57e545` |
+| 2026-12-11 | 可见视口截图 + 画布批注（框/箭头/文字/撤销/清空）与持久化 | 本次 |
 
 ## 归档惯例
 

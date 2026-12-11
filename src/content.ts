@@ -266,19 +266,14 @@ export function start(): void {
       styles: readStyles(target),
       component,
     };
+    const page = pageContext();
 
-    const capture = {
-      anchor,
-      page: pageContext(),
-      note: '',
-      screenshot: null,
-      capturedAt: new Date().toISOString(),
-    };
+    // The service worker owns the screenshot: captureVisibleTab is not
+    // available to a content script, so it assembles and persists the capture.
     try {
-      await chrome.storage.local.set({ 'nudge.lastCapture': capture });
+      await chrome.runtime.sendMessage({ type: 'nudge.capture', payload: { anchor, page } });
     } catch {
-      // Storage failure must not lose the capture silently in the UI thread;
-      // the popup re-reads storage, so a failure here just means "nothing saved".
+      // If the SW is unavailable the popup simply shows an empty state.
     }
   }
 
