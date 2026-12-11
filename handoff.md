@@ -13,7 +13,7 @@
 | ND-02 | assignee 下拉接 /participants | open | p2 | self | popup 拉 `GET /api/v1/board/participants`，选填 | — | 2026-12-11 |
 | ND-03 | 截图与画布批注 | in_progress | p2 | self | 真机复验已通过：截图/框/箭头/文字标注/撤销/清空/批注持久化；仅剩合成 PNG 随卡带走待 ND-01 联调核对 | `src/popup.ts`、`src/background.ts`、`src/annotate.ts` | 2026-12-12 |
 | ND-04 | 建卡请求契约测试 | open | p3 | self | 用 zeus 的 `CreateBoardTaskInput` 校验请求体，防字段漂移 | — | 2026-12-11 |
-| ND-05 | 编辑器画布缩放 | open | p3 | self | 加「适应窗口 / 100%」切换与全屏（隐藏侧栏），当前按宽度贴合、上下有余白 | `src/editor.css` | 2026-12-12 |
+| ND-05 | 编辑器画布缩放 | done | p3 | self | 「适应 / 原始尺寸」切换（键 0）+ 专注模式隐藏侧栏（键 F）均真机验证 | `src/editor.ts`、`src/editor.css` | 2026-12-12 |
 <!-- /tier:todos -->
 
 ## 当前状态

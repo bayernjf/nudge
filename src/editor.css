@@ -77,6 +77,12 @@ button.primary {
   color: #fff;
 }
 
+button.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
 main {
   flex: 1 1 auto;
   display: grid;
@@ -110,6 +116,31 @@ main {
   color: var(--muted);
   font-size: 12px;
   margin-left: 4px;
+}
+
+.hint-spacer {
+  flex: 1;
+}
+
+/* Focus mode: drop the side panel so the canvas can use the whole window. */
+main.focus {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+main.focus .side {
+  display: none;
+}
+
+/* 1:1 mode: show natural pixels and let the stage scroll. */
+.board-wrap.zoom-100 {
+  overflow: auto;
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+.board-wrap.zoom-100 #board {
+  max-width: none;
+  max-height: none;
 }
 
 .board-wrap {

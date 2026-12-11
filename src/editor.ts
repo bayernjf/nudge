@@ -33,6 +33,10 @@ function el<T extends HTMLElement>(id: string): T {
 
 const nodes = {
   board: el<HTMLCanvasElement>('board'),
+  wrap: document.querySelector<HTMLElement>('.board-wrap') as HTMLElement,
+  zoom: el<HTMLButtonElement>('zoom'),
+  focus: el<HTMLButtonElement>('focus'),
+  hint: el<HTMLElement>('hint'),
   textInput: el<HTMLInputElement>('textInput'),
   empty: el<HTMLElement>('empty'),
   selector: el<HTMLElement>('selector'),
@@ -308,6 +312,37 @@ function scheduleNoteSave(): void {
 nodes.note.addEventListener('input', scheduleNoteSave);
 nodes.acceptance.addEventListener('input', scheduleNoteSave);
 
+// --- Zoom & focus ------------------------------------------------------------
+
+let zoom: 'fit' | '100' = 'fit';
+let focused = false;
+
+function syncZoom(): void {
+  const oneToOne = zoom === '100';
+  nodes.wrap.classList.toggle('zoom-100', oneToOne);
+  nodes.zoom.textContent = oneToOne ? '原始尺寸' : '适应';
+  nodes.zoom.classList.toggle('active', oneToOne);
+}
+
+function syncFocus(): void {
+  document.querySelector('main')?.classList.toggle('focus', focused);
+  nodes.focus.textContent = focused ? '退出专注' : '专注';
+  nodes.focus.classList.toggle('active', focused);
+  nodes.hint.textContent = focused
+    ? '专注模式 · F 退出后可填写批注'
+    : '拖拽绘制 · 文字工具点一下再输入 · Esc 取消';
+}
+
+nodes.zoom.addEventListener('click', () => {
+  zoom = zoom === 'fit' ? '100' : 'fit';
+  syncZoom();
+});
+
+nodes.focus.addEventListener('click', () => {
+  focused = !focused;
+  syncFocus();
+});
+
 for (const btn of toolButtons) {
   btn.addEventListener('click', () => {
     const next = btn.dataset.tool;
@@ -342,6 +377,16 @@ document.addEventListener('keydown', (event) => {
     tool = key === 'r' ? 'rect' : key === 'a' ? 'arrow' : 'text';
     cancelText();
     syncToolActive();
+    return;
+  }
+  if (key === 'f') {
+    focused = !focused;
+    syncFocus();
+    return;
+  }
+  if (key === '0') {
+    zoom = zoom === 'fit' ? '100' : 'fit';
+    syncZoom();
   }
 });
 
@@ -385,6 +430,8 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 async function init(): Promise<void> {
   syncToolActive();
+  syncZoom();
+  syncFocus();
   settings = await loadSettings();
   render(await loadCapture());
 }

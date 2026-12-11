@@ -21,7 +21,10 @@
           <button type="button" class="tool-btn" data-tool="rect" title="矩形框  R">框选</button>
           <button type="button" class="tool-btn" data-tool="arrow" title="箭头  A">箭头</button>
           <button type="button" class="tool-btn" data-tool="text" title="文字  T">文字</button>
-          <span class="hint">拖拽绘制 · 文字工具点一下再输入 · Esc 取消</span>
+          <span class="hint" id="hint">拖拽绘制 · 文字工具点一下再输入 · Esc 取消</span>
+          <span class="hint-spacer"></span>
+          <button type="button" id="zoom" title="切换适应窗口 / 原始尺寸  0">适应</button>
+          <button type="button" id="focus" title="隐藏右侧栏，画布铺满   F">专注</button>
         </div>
         <div class="board-wrap">
           <canvas id="board"></canvas>
