@@ -35,6 +35,8 @@ export interface Settings {
   zeusBaseUrl: string;
   zeusToken: string;
   defaultRepo: string;
+  /** Open the zeus board in a new tab once a card has been filed. */
+  autoOpenBoard: boolean;
 }
 
 /** Mirror of zeus `ParticipantType` (zeus/src/board/model.ts). */
@@ -112,7 +114,17 @@ export const DEFAULTS: Settings = {
   zeusBaseUrl: 'http://127.0.0.1:8787',
   zeusToken: '',
   defaultRepo: '',
+  autoOpenBoard: true,
 };
+
+/**
+ * Board page lives next to the API. zeus has no per-card deep link, so the tab
+ * always lands on the board root.
+ */
+export function boardUrl(baseUrl: string): string {
+  const base = baseUrl.trim().replace(/\/+$/, '');
+  return `${base || DEFAULTS.zeusBaseUrl}/board`;
+}
 
 export async function loadCapture(): Promise<Capture | null> {
   const stored = (await chrome.storage.local.get([CAPTURE_KEY])) as Record<string, unknown>;

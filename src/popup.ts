@@ -39,6 +39,7 @@ const nodes = {
   zeusBaseUrl: el<HTMLInputElement>('zeusBaseUrl'),
   zeusToken: el<HTMLInputElement>('zeusToken'),
   defaultRepo: el<HTMLInputElement>('defaultRepo'),
+  autoOpenBoard: el<HTMLInputElement>('autoOpenBoard'),
   saveSettings: el<HTMLButtonElement>('saveSettings'),
 };
 
@@ -88,6 +89,7 @@ async function load(): Promise<void> {
   nodes.zeusBaseUrl.value = settings.zeusBaseUrl;
   nodes.zeusToken.value = settings.zeusToken;
   nodes.defaultRepo.value = settings.defaultRepo;
+  nodes.autoOpenBoard.checked = settings.autoOpenBoard;
   render(await loadCapture());
 }
 
@@ -105,6 +107,7 @@ nodes.saveSettings.addEventListener('click', () => {
     zeusBaseUrl: nodes.zeusBaseUrl.value.trim() || DEFAULTS.zeusBaseUrl,
     zeusToken: nodes.zeusToken.value.trim(),
     defaultRepo: nodes.defaultRepo.value.trim(),
+    autoOpenBoard: nodes.autoOpenBoard.checked,
   };
   void saveSettings(next).then(() => setStatus('设置已保存', 'ok'));
 });

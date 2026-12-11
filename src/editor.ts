@@ -12,6 +12,7 @@ import {
 } from './annotate.js';
 import {
   CAPTURE_KEY,
+  boardUrl,
   buildDescription,
   loadCapture,
   loadSettings,
@@ -504,8 +505,18 @@ async function submit(capture: Capture, cfg: Settings): Promise<void> {
       | { ok: boolean; id?: string; error?: string }
       | undefined;
     if (result?.ok) {
+      const created = `已创建 ${result.id ?? ''}`.trim();
       const suffix = shotPath ? '' : '（截图未保存）';
-      setStatus(`已创建 ${result.id ?? ''}`.trim() + suffix, shotPath ? 'ok' : 'err');
+      setStatus(created + suffix, shotPath ? 'ok' : 'err');
+      if (cfg.autoOpenBoard) {
+        // Open only after the card exists: a failed create must never land the
+        // user on an empty board wondering what happened.
+        try {
+          await chrome.tabs.create({ url: boardUrl(cfg.zeusBaseUrl) });
+        } catch (error) {
+          setStatus(`${created}${suffix}，看板未打开：${String(error)}`, 'err');
+        }
+      }
     } else {
       setStatus(result?.error ?? '创建失败', 'err');
       nodes.file.disabled = false;
