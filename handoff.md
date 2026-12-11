@@ -10,9 +10,9 @@
 | id | title | status | priority | owner | next | evidence | updated |
 |---|---|---|---|---|---|---|---|
 | ND-01 | 与 zeus 真机联调建卡 | done | p1 | self | 扩展内配 `http://127.0.0.1:8790` + operator token，真机建卡 `b-016`/`b-017` 均返回 201、看板可见；合成 PNG 路径随 description 进正文 | `src/background.ts`、`src/editor.ts` | 2026-12-12 |
-| ND-02 | assignee 下拉接 /participants | open | p2 | self | popup 拉 `GET /api/v1/board/participants`，选填 | — | 2026-12-11 |
+| ND-02 | assignee 下拉接 /participants | done | p2 | self | editor 侧栏「指派」下拉经 background 拉 `GET /api/v1/board/participants`，默认「不分配」；真机选中 auriga 建卡 `b-018` 后 assignee 落库为 `{type:agent,id:auriga}`（验证卡已清理） | `src/editor.ts`、`src/background.ts`、`src/capture.ts` | 2026-12-12 |
 | ND-03 | 截图与画布批注 | done | p2 | self | 真机复验通过：截图/框/箭头/文字标注/撤销/清空/批注持久化；合成 PNG 的去向见「当前状态」缺口段，不在本项范围 | `src/editor.ts`、`src/background.ts`、`src/annotate.ts` | 2026-12-12 |
-| ND-04 | 建卡请求契约测试 | open | p3 | self | 用 zeus 的 `CreateBoardTaskInput` 校验请求体，防字段漂移 | — | 2026-12-11 |
+| ND-04 | 建卡请求契约测试 | done | p3 | self | `buildCreateCardBody` 抽成纯函数；`tests/card.test.js` 锁定字段白名单、backlog 与 assignee 形状，并在 zeus 仓可读时比对 `CreateBoardTaskInput`／`BOARD_STATUSES`／`ParticipantType` | `tests/card.test.js`、`src/capture.ts` | 2026-12-12 |
 | ND-05 | 编辑器画布缩放 | done | p3 | self | 「适应 / 原始尺寸」切换（键 0）+ 专注模式隐藏侧栏（键 F）均真机验证 | `src/editor.ts`、`src/editor.css` | 2026-12-12 |
 <!-- /tier:todos -->
 
@@ -24,10 +24,11 @@
 
 - `npm run typecheck` 通过
 - `npm run build` 通过，产出 `dist/`（manifest、popup、注入脚本齐全）
-- `npm test` 20/20 通过（selector 锚点降级 / annotate 几何 / capture 正文与文件名三组）
+- `npm test` 26/26 通过（selector 锚点降级 / annotate 几何 / capture 正文与文件名 / card 契约四组）
 - 真机（example.com）：截图预览、矩形框、箭头、撤销、清空均正常落盘并持久化
 - 真机（bayjf-next.pages.dev）：选取元素 → 锚点 → 画框/箭头 → 文字标注 → 填批注与验收标准 → 关掉 popup 重开，批注、标注、验收标准全部保留（ND-03 复验完成）
 - 真机（next.bayjf.com）：点「创建卡片」→ 合成 PNG 落 `~/Downloads/nudge/`（2716×1752 RGBA）→ 建卡返回 `b-016`/`b-017`，看板可见，description 含 `### 截图` 与绝对路径
+- 真机（重载扩展后）：「指派」下拉显示「2 个可选」（agent auriga、role pos:tier0-daily-auriga）；选中 auriga 建卡 `b-018`，`GET /api/v1/board/tasks/b-018` 回读 assignee 与 `### 截图` 段均正确（ND-02 复验完成）
 
 已实现：
 
@@ -37,12 +38,12 @@
 - 可见视口截图（`captureVisibleTab`），批注随 capture 持久化，可合成单张 PNG
 - 全屏批注编辑器（`editor.html`）：popup 只负责抓取与入口，批注在独立标签页做（框 / 箭头 / 文字 / 撤销 / 清空），画布约 1090px，专注模式 1460px，原始尺寸 2718px
 - 截图落盘（A 方案）：建卡前用 `chrome.downloads` 存到 `~/Downloads/nudge/<YYYYMMDD-HHmmss>-<slug>.png`，`downloads.search` 拿到绝对路径写进 description 的 `### 截图` 段；存图失败不阻塞建卡，状态栏标红「（截图未保存）」
-- 建卡请求（`POST /api/v1/board/tasks`，status 固定 `backlog`）
+- 建卡请求（`POST /api/v1/board/tasks`，status 固定 `backlog`）；body 由 `capture.ts` 的 `buildCreateCardBody()` 生成，字段白名单有测试守护
+- 指派：editor 侧栏从 `GET /api/v1/board/participants` 拉 agent / role 列表，选填，留空即「不分配」；失败只在字段旁标红，不阻塞建卡
 - 连接设置（zeus 地址 / token / 默认 repo）持久化到 `chrome.storage.local`
 
 未实现 / 待复验：
 
-- assignee 选择（ND-02）
 - 建卡成功后自动打开看板
 
 已知限制：
@@ -51,6 +52,20 @@
 - 抓大容器（如 `#top`）时卡片标题取自元素文本，会变成整页文案的截断；应尽量点具体元素
 - 截图只覆盖可见视口，`captureVisibleTab` 不支持整页长图
 - 生产构建下组件栈/源码位置被 minify 退化（`z ← p ← ae ← d`），对 agent 无实用价值
+- 契约漂移检查只在本地 zeus 仓可读时执行（`ZEUS_REPO` 或同级 `../zeus`），GitHub CI 上自动跳过，因此 CI 抓不到 zeus 侧字段变化
+
+### 清理探针卡
+
+`DELETE /api/v1/board/tasks/:id` 只接受 `blocked` / `done`，但 backlog 卡不必手动去点看板：按合法迁移走两步就能删。
+
+```bash
+# backlog → todo → blocked → delete，每步 200/204 即成功
+curl -X POST  .../api/v1/board/tasks/b-0xx/move -d '{"status":"todo"}'
+curl -X POST  .../api/v1/board/tasks/b-0xx/move -d '{"status":"blocked"}'
+curl -X DELETE .../api/v1/board/tasks/b-0xx
+```
+
+2026-12-12 用这条路径清掉了 b-014～b-018 五张探针卡，看板只剩 b-012、b-013 两张真实卡。
 
 ### 为什么不用 artifact 上传
 
@@ -79,11 +94,11 @@ ND-01 已于 2026-12-12 联调完成；以下为当时的前置核实结论，�
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
-| 2026-12-12 | 修批注被 storage round-trip 清空；补 `acceptance` 字段与输入防抖持久化；旧数据空值兜底 | `de5054c` |
-| 2026-12-12 | 批注从 popup 搬到独立 editor 标签页（popup 340px 下截图仅 ~11% 缩放，框选精度不可用） | `5fae217` |
-| 2026-12-12 | 编辑器加原始尺寸缩放（键 0）与专注模式（键 F） | `a93f456` |
 | 2026-12-12 | 修正 ND-01 的截图核对项（伪问题 → 真缺口），登记 service credential TTL 900s、hub/zeus 验签前置与建卡目标端口 | `1064cc8` |
 | 2026-12-12 | 截图落盘并在卡片正文写入本地路径（A 方案）；删除 background 里重复的 `repo:` 追加 | `e46083c` |
+| 2026-12-12 | 建卡 body 抽成 `buildCreateCardBody` 进 `capture.ts`；worker 复用 capture 的设置读取，新增 `nudge.list-participants` | `da66c56` |
+| 2026-12-12 | editor 侧栏加「指派」下拉，默认不分配，失败标红不阻塞建卡（ND-02） | `2010081` |
+| 2026-12-12 | 建卡请求契约测试：字段白名单、backlog/assignee 形状、与 zeus 契约的漂移比对（ND-04） | `416305b` |
 
 ## 归档惯例
 
