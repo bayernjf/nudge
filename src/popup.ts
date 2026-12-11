@@ -71,6 +71,7 @@ interface Capture {
     theme: 'light' | 'dark' | 'unknown';
   };
   note: string;
+  acceptance: string;
   screenshot: string | null;
   annotations: Annotation[];
   capturedAt: string;
@@ -231,6 +232,10 @@ function cancelText(): void {
 
 async function persist(): Promise<void> {
   if (!current) return;
+  // Sync the two free-text fields before writing: `current` is what gets read
+  // back by render(), so anything not copied here is lost on the next round-trip.
+  current.note = nodes.note.value;
+  current.acceptance = nodes.acceptance.value;
   await chrome.storage.local.set({ [CAPTURE_KEY]: current });
 }
 
@@ -270,7 +275,8 @@ function render(capture: Capture | null): void {
   nodes.sourceRow.hidden = !source;
   nodes.source.textContent = source ? `${source.fileName}:${source.lineNumber}` : '';
 
-  nodes.note.value = capture.note;
+  nodes.note.value = capture.note ?? '';
+  nodes.acceptance.value = capture.acceptance ?? '';
   nodes.file.disabled = false;
 }
 
@@ -421,6 +427,15 @@ nodes.textInput.addEventListener('keydown', (event) => {
 
 nodes.textInput.addEventListener('blur', commitText);
 
+// Typing alone must survive closing the popup, not only drawing does.
+let noteTimer = 0;
+function scheduleNoteSave(): void {
+  window.clearTimeout(noteTimer);
+  noteTimer = window.setTimeout(() => void persist(), 400);
+}
+nodes.note.addEventListener('input', scheduleNoteSave);
+nodes.acceptance.addEventListener('input', scheduleNoteSave);
+
 for (const btn of toolButtons) {
   btn.addEventListener('click', () => {
     const next = btn.dataset.tool;
@@ -497,6 +512,9 @@ nodes.saveSettings.addEventListener('click', () => {
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local' || !(CAPTURE_KEY in changes)) return;
   const next = (changes[CAPTURE_KEY]?.newValue as Partial<Capture> | undefined) ?? null;
+  // Round-trip of our own persist(): the form already shows the truth, and a
+  // full render() here would wipe whatever the user is typing.
+  if (current && next && next.capturedAt === current.capturedAt) return;
   render(next ? ({ ...next, annotations: next.annotations ?? [] } as Capture) : null);
 });
 

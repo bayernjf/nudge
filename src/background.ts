@@ -183,6 +183,7 @@ chrome.runtime.onMessage.addListener((message: IncomingMessage, _sender, sendRes
           anchor: message.payload.anchor,
           page: message.payload.page,
           note: '',
+          acceptance: '',
           screenshot,
           annotations: [] as import('./annotate').Annotation[],
           capturedAt: new Date().toISOString(),
