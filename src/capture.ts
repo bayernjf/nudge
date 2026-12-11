@@ -37,6 +37,74 @@ export interface Settings {
   defaultRepo: string;
 }
 
+/** Mirror of zeus `ParticipantType` (zeus/src/board/model.ts). */
+export const PARTICIPANT_TYPES = ['human', 'agent', 'role', 'team'] as const;
+
+export type ParticipantType = (typeof PARTICIPANT_TYPES)[number];
+
+/** Anything zeus can @-mention on a card. */
+export interface ParticipantRef {
+  type: ParticipantType;
+  id: string;
+  name: string;
+}
+
+/** Mirror of zeus `BoardStatus` (zeus/src/board/model.ts). */
+export const BOARD_STATUSES = [
+  'backlog',
+  'todo',
+  'in_progress',
+  'in_review',
+  'blocked',
+  'done',
+] as const;
+
+export type BoardStatus = (typeof BOARD_STATUSES)[number];
+
+/**
+ * Fields zeus `CreateBoardTaskInput` actually reads. Everything else is dropped
+ * silently, so nudge must never depend on it (repo and the screenshot path ride
+ * inside `description` instead). Guarded by tests/card.test.js.
+ */
+export const CARD_FIELDS = [
+  'title',
+  'description',
+  'acceptance',
+  'status',
+  'assignee',
+  'origin',
+  'dependsOn',
+] as const;
+
+/** What the editor hands to the service worker when filing a card. */
+export interface CardPayload {
+  title: string;
+  description: string;
+  acceptance: string;
+  assignee: ParticipantRef | null;
+}
+
+/**
+ * Request body for `POST /api/v1/board/tasks`.
+ *
+ * Status stays `backlog`: nudge files cards for later triage, and a card with
+ * an assignee must not jump straight into `todo` just because zeus defaults it
+ * that way. An empty assignee is omitted, keeping unassigned cards legal.
+ */
+export function buildCreateCardBody(payload: CardPayload): Record<string, unknown> {
+  const body: Record<string, unknown> = {
+    title: payload.title,
+    description: payload.description,
+    status: 'backlog' satisfies BoardStatus,
+  };
+  const acceptance = payload.acceptance.trim();
+  if (acceptance) body.acceptance = acceptance;
+  if (payload.assignee) {
+    body.assignee = { type: payload.assignee.type, id: payload.assignee.id, name: payload.assignee.name };
+  }
+  return body;
+}
+
 export const SETTINGS_KEY = 'nudge.settings';
 export const CAPTURE_KEY = 'nudge.lastCapture';
 
