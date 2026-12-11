@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildDescription, shotFileName, titleFor } from '../dist/capture.js';
+import { buildDescription, boardUrl, shotFileName, titleFor } from '../dist/capture.js';
 
 function fakeCapture(overrides = {}) {
   return {
@@ -66,6 +66,17 @@ test('buildDescription omits the screenshot section when the path is missing', (
 test('buildDescription puts repo in the anchor block, not in a separate field', () => {
   const body = buildDescription(fakeCapture(), '', 'zeus');
   assert.match(body, /- repo：zeus/);
+});
+
+test('boardUrl appends /board and trims trailing slashes', () => {
+  assert.equal(boardUrl('http://127.0.0.1:8790'), 'http://127.0.0.1:8790/board');
+  assert.equal(boardUrl('http://127.0.0.1:8790///'), 'http://127.0.0.1:8790/board');
+  assert.equal(boardUrl('  http://127.0.0.1:8790/  '), 'http://127.0.0.1:8790/board');
+});
+
+test('boardUrl falls back to the default base when the setting is blank', () => {
+  assert.equal(boardUrl(''), 'http://127.0.0.1:8787/board');
+  assert.equal(boardUrl('   '), 'http://127.0.0.1:8787/board');
 });
 
 test('titleFor prefers the first note line', () => {
