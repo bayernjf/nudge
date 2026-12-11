@@ -34,7 +34,7 @@ npm run build        # 产出 dist/
 
 | 字段 | 说明 |
 |---|---|
-| zeus 地址 | 默认 `http://127.0.0.1:8788`，按实际端口改 |
+| zeus 地址 | 默认 `http://127.0.0.1:8787`（zeus 的 `DEFAULT_HTTP_PORT`），按实际端口改 |
 | zeus token | 需要 `zeus:board:write` scope |
 | 默认 repo | 卡片上标记的目标仓，可留空 |
 

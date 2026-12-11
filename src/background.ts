@@ -24,7 +24,7 @@ interface Settings {
 const SETTINGS_KEY = 'nudge.settings';
 
 const DEFAULTS: Settings = {
-  zeusBaseUrl: 'http://127.0.0.1:8788',
+  zeusBaseUrl: 'http://127.0.0.1:8787',
   zeusToken: '',
   defaultRepo: '',
 };

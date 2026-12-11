@@ -38,7 +38,7 @@ interface Settings {
 
 const SETTINGS_KEY = 'nudge.settings';
 const CAPTURE_KEY = 'nudge.lastCapture';
-const DEFAULTS: Settings = { zeusBaseUrl: 'http://127.0.0.1:8788', zeusToken: '', defaultRepo: '' };
+const DEFAULTS: Settings = { zeusBaseUrl: 'http://127.0.0.1:8787', zeusToken: '', defaultRepo: '' };
 
 function el<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
