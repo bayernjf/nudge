@@ -250,6 +250,35 @@ textarea:focus {
   border-color: var(--accent);
 }
 
+select {
+  width: 100%;
+  padding: 7px 10px;
+  color: var(--text);
+  font: inherit;
+  background: #1a1c20;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.field-hint {
+  margin-left: 6px;
+  color: var(--muted);
+  font-style: normal;
+}
+
+.field-hint[data-state='ok'] {
+  color: var(--ok);
+}
+
+.field-hint[data-state='err'] {
+  color: var(--danger);
+}
+
 .actions {
   display: flex;
   gap: 8px;

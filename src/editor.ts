@@ -19,6 +19,7 @@ import {
   shotFileName,
   titleFor,
   type Capture,
+  type ParticipantRef,
   type Settings,
 } from './capture.js';
 
@@ -48,6 +49,8 @@ const nodes = {
   page: el<HTMLElement>('page'),
   note: el<HTMLTextAreaElement>('note'),
   acceptance: el<HTMLTextAreaElement>('acceptance'),
+  assignee: el<HTMLSelectElement>('assignee'),
+  assigneeHint: el<HTMLElement>('assigneeHint'),
   file: el<HTMLButtonElement>('file'),
   status: el<HTMLElement>('status'),
   undo: el<HTMLButtonElement>('undo'),
@@ -372,7 +375,13 @@ nodes.clear.addEventListener('click', () => {
 nodes.close.addEventListener('click', () => window.close());
 
 document.addEventListener('keydown', (event) => {
-  if (event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement) return;
+  if (
+    event.target instanceof HTMLTextAreaElement ||
+    event.target instanceof HTMLInputElement ||
+    event.target instanceof HTMLSelectElement
+  ) {
+    return;
+  }
   const key = event.key.toLowerCase();
   if (key === 'r' || key === 'a' || key === 't') {
     tool = key === 'r' ? 'rect' : key === 'a' ? 'arrow' : 'text';
@@ -390,6 +399,58 @@ document.addEventListener('keydown', (event) => {
     syncZoom();
   }
 });
+
+// --- Assignee ----------------------------------------------------------------
+
+let participants: ParticipantRef[] = [];
+
+function participantKey(participant: ParticipantRef): string {
+  return `${participant.type}:${participant.id}`;
+}
+
+/**
+ * Roster comes from zeus. A failure is surfaced next to the dropdown but never
+ * blocks filing: an unassigned card is legal and stays the default.
+ */
+async function loadParticipants(): Promise<void> {
+  const hint = nodes.assigneeHint;
+  const fail = (message: string): void => {
+    participants = [];
+    hint.textContent = message;
+    hint.dataset.state = 'err';
+  };
+
+  try {
+    const result = (await chrome.runtime.sendMessage({ type: 'nudge.list-participants' })) as
+      | { ok: boolean; participants?: ParticipantRef[]; error?: string }
+      | undefined;
+    if (!result?.ok) {
+      fail(result?.error ?? '参与者列表拉取失败');
+      return;
+    }
+    participants = result.participants ?? [];
+    if (participants.length === 0) {
+      hint.textContent = 'zeus 里还没有可指派的岗位';
+      hint.dataset.state = 'ok';
+      return;
+    }
+    for (const participant of participants) {
+      const option = document.createElement('option');
+      option.value = participantKey(participant);
+      option.textContent = `${participant.name}（${participant.type}）`;
+      nodes.assignee.append(option);
+    }
+    hint.textContent = `${participants.length} 个可选`;
+    hint.dataset.state = 'ok';
+  } catch (error) {
+    fail(String(error));
+  }
+}
+
+function selectedAssignee(): ParticipantRef | null {
+  const key = nodes.assignee.value;
+  return participants.find((participant) => participantKey(participant) === key) ?? null;
+}
 
 /**
  * Write the annotated PNG into the Downloads folder and return its absolute
@@ -435,8 +496,7 @@ async function submit(capture: Capture, cfg: Settings): Promise<void> {
     title: titleFor(capture, note),
     description: buildDescription(capture, note, repo, shotPath),
     acceptance: nodes.acceptance.value.trim(),
-    assignee: null,
-    repo,
+    assignee: selectedAssignee(),
   };
 
   try {
@@ -474,6 +534,7 @@ async function init(): Promise<void> {
   syncFocus();
   settings = await loadSettings();
   render(await loadCapture());
+  void loadParticipants();
 }
 
 void init();
