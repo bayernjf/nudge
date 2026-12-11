@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "nudge",
+  "description": "Pick an element, annotate it, and file a zeus board card with the code-level anchor attached.",
+  "version": "0.1.0",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "nudge",
+    "default_popup": "popup.html"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": ["content.js"],
+      "matches": ["<all_urls>"]
+    }
+  ],
+  "commands": {
+    "start-picker": {
+      "suggested_key": { "default": "Alt+Shift+N", "mac": "Alt+Shift+N" },
+      "description": "Start the element picker on the active tab"
+    }
+  }
+}

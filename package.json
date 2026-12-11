@@ -1,0 +1,18 @@
+{
+  "name": "nudge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Screenshot, annotate and file a zeus board card from any page.",
+  "type": "module",
+  "scripts": {
+    "clean": "rm -rf dist",
+    "build": "npm run clean && tsc && cp -r src/manifest.json src/popup.html src/popup.css src/injected-main.js src/content-boot.js dist/",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test tests/*.test.js",
+    "e2e:ensure-build": "test -d dist -a -f dist/manifest.json || (echo 'e2e requires dist/; running build first…' && npm run build)"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.326",
+    "typescript": "^5.8.3"
+  }
+}
