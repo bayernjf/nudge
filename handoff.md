@@ -32,6 +32,7 @@
 | ND-21 | 快捷键速查表 | done | p2 | self | 新增 `src/shortcuts.ts` 单一数据源（行内容 + DOM 渲染），两处共用：① 设置页「键盘快捷键」区块 11 行（按作用域分组，mac 显示 `⌘ ↵`，实际绑定 `⌥⇧N` 随改键即时更新）；② 编辑器按 `?` 或工具条新增的 `?` 按钮弹出速查卡，12 行，Esc / ✕ / 点遮罩关闭；浮层打开时独占键盘（Esc 只关浮层、工具键不穿透）；`?` 兼容 IME 全角 `？` 与 `Shift+/`；新增 20 条 i18n 键（133 总），`tests/i18n.test.js` 锁定键集、占位符、`t()` 引用与 `__MSG_*`；Playwright 全项通过，`npm test` 37/37 | `src/shortcuts.ts`、`src/{popup,editor}.{html,css,ts}`、`src/i18n.ts`、`tests/i18n.test.js` | 2026-12-13 |
 | ND-22 | 指派下拉多条表现 | done | p3 | self | 菜单上限 252px（`max(140, min(252, max(below, above)))`，下方不足自动向上），列表内部滚动；滚动条 8px 半透明 thumb + 透明轨道 + hover 加深（不再出现系统白条）；搜索框 `flex: 0 0 auto` 不被压缩；长名字单独 `.assignee-name`（nowrap + ellipsis），行高下限 30px 保持整齐；键盘 ↑↓ 自动 `scrollIntoView({block:'nearest'})`；40 行压测：菜单 252、搜索 31.25、列表 197/1278、行 30、滚动条 8、长名截断 | `src/content.ts` | 2026-12-13 |
 | ND-23 | 编辑器指派可搜索下拉 | done | p2 | self | editor 侧栏原生 `select` 换成与卡片同款浮层（搜索 / ↑↓ Enter Esc / 点外部关闭 / 下缘不足向上翻），打开时滚动到已选项；抽出 `src/assignee-combo.css` 单一源，两处配色只差 `--combo-*` 令牌，构建期按标记内联（不引入打包器）；41 人压测：菜单 252、搜索 32、列表 196/1342、滚动条 8，卡片侧复测 252/31.25/197/1278 不变 | `src/assignee-combo.css`、`src/editor.{html,ts,css}`、`scripts/build.mjs`、`package.json` | 2026-12-13 |
+| ND-24 | 指派下拉单一组件 | done | p1 | self | 此前卡片与编辑器各写一份（结构 / 键盘 / 定位全重复，配色靠手调漂移）；现由 `src/assignee-combo.ts` 生成 DOM 并挂事件，宿主只传 `texts` / `hint` / `ariaLabel`；`content.ts` 顶部 import 共享模块（boot 走动态 import，依赖已进 `web_accessible_resources`）；卡片补「不指派」行与组件 `destroy()`；编辑器 42 行 196/1342、卡片 41 行 197/1310、滚动条 8px，`npm test` 37/37 | `src/assignee-combo.ts`、`src/content.ts`、`src/editor.{html,ts}`、`src/manifest.json` | 2026-12-13 |
 <!-- /tier:todos -->
 
 ## 当前状态
@@ -120,11 +121,11 @@ ND-01 已于 2026-12-12 联调完成；以下为当时的前置核实结论，�
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-13 | 指派下拉抽成真组件：`src/assignee-combo.ts` 自带 DOM、搜索、键盘、定位、外部关闭与 `destroy()`，卡片与编辑器只传文案；`content.js` 经 `content-boot` 动态 import 载入，`assignee-combo.js` 进 `web_accessible_resources`；卡片补上「不指派」回退行，`name（type）` 收敛为一个默认实现；两处回归：编辑器 42 行 196/1342、卡片 41 行 197/1310，滚动条均 8px | `992cf4c` |
 | 2026-12-13 | 编辑器指派改可搜索 combobox，与卡片同源：抽出 `src/assignee-combo.css` 单一源，`--combo-*` 令牌承载两套配色，`scripts/build.mjs` 在构建期替换 `/* @@ASSIGNEE_COMBO@@ */`（保持 tsc-only，不引打包器）；修掉「不分配」与首项同时高亮、搜索后 Enter 选错行、重开不滚动到已选项；41 人压测菜单 252、搜索 32、列表 196/1342、滚动条 8，卡片侧指标不变 | `af2dcfe` |
 | 2026-12-13 | 指派下拉多条表现：搜索框 `flex: 0 0 auto` 防压缩、长名字 `nowrap`+省略号、行高下限 30px、滚动条补透明轨道与 hover（8px 半透明）；40 行压测菜单 252px 内部滚动，`npm test` 37/37 | `77bb5dc` |
 | 2026-12-13 | 快捷键速查：设置页加「键盘快捷键」区块（按作用域分组、真实绑定），编辑器按 `?` 或工具条 `?` 按钮弹出速查卡（Esc 优先关浮层、工具键不穿透、点遮罩/✕ 关闭）；新增 `src/shortcuts.ts` 单一数据源与 20 条 i18n 键，`tests/i18n.test.js` 锁定键集一致性，`npm test` 37/37；真机复查后把键帽底色改为前景色混合，深色下不再只剩边框（`6300d93`） | `cfcbdfb` |
 | 2026-12-13 | 全量 i18n + 快捷键修正：`_locales/en|zh_CN` 113 键、manifest `__MSG_*`、页面 `data-i18n`、`content.ts` 内联 `t()`；工具栏/首次提示/编辑器空态/设置页改读 `chrome.commands.getAll()`，真机标题显示 `nudge · 点击进入选取 (⌥⇧N)` | `e9f5c83` |
-| 2026-12-13 | 底栏第三键「继续选取」更名「重选」：三键同为两字后宽度天然一致，删除上一版 `.spread` / `width:4em` 撑开方案；Playwright 实测三键按钮 103.09/103.10/103.09、墨宽均 23.64 | `5ad5dcb` |
 
 ## 归档惯例
 
