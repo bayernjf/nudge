@@ -80,13 +80,14 @@ export type BoardStatus = (typeof BOARD_STATUSES)[number];
 
 /**
  * Fields zeus `CreateBoardTaskInput` actually reads. Everything else is dropped
- * silently, so nudge must never depend on it (repo and the screenshot path ride
- * inside `description` instead). Guarded by tests/card.test.js.
+ * silently, so nudge must never depend on it (the screenshot path rides inside
+ * `description` instead). Guarded by tests/card.test.js.
  */
 export const CARD_FIELDS = [
   'title',
   'description',
   'acceptance',
+  'repo',
   'status',
   'assignee',
   'origin',
