@@ -42,6 +42,7 @@
 - MAIN-world React fiber 探针（`injected-main.js`）
 - 可见视口截图（`captureVisibleTab`）；网页截图失败不再丢 capture，卡片提示但仍可建卡
 - 交互入口：工具栏图标、`Alt+Shift+N`、右键菜单「用 nudge 批注此元素」统一进 picker；`default_popup` 已移除，popup 改为 `options_ui` 设置页
+- 选取态提示：2px 顶部状态线 + 元素标签（`tag#id · 宽×高`）+ 右下角退出圆点 + 首次一次性快捷键 toast；进入时页面光标切 `crosshair`，退出恢复；截图前整棵 overlay `display:none`，不污染 capture
 - 页面内批注卡（`content.ts` shadow DOM）：备注 / 验收 / 指派 / 缩略图，直接 `nudge.file-card` 建卡；「继续选取」连续标注，「编辑器微调」先把文本 stage 回 capture 再开 editor；Esc 关闭保留草稿，重选同一元素自动回填
 - 全屏批注编辑器（`editor.html`）：像素级画布（框 / 箭头 / 文字 / 撤销 / 清空），画布约 1090px，专注模式 1460px，原始尺寸 2718px
 - 截图落盘（A 方案）：建卡前用 `chrome.downloads` 存到 `~/Downloads/nudge/<YYYYMMDD-HHmmss>-<slug>.png`，`downloads.search` 拿到绝对路径写进 description 的 `### 截图` 段；存图失败不阻塞建卡，状态栏标红「（截图未保存）」
@@ -104,6 +105,7 @@ ND-01 已于 2026-12-12 联调完成；以下为当时的前置核实结论，�
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-12 | 选取器提示边缘化：2px 顶部状态线 + DevTools 式元素标签 + 右下角退出圆点 + 一次性快捷键 toast + crosshair 光标；同时修复子元素 `all:initial` 让父级 `visibility:hidden` 失效、提示条被截进 capture 的问题（改为 `display:none`） | `119f371` |
 | 2026-12-12 | 交互重构（ND-08）：图标 / Alt+Shift+N / 右键菜单直达选取，popup 改 `options_ui` 设置页，页面内 shadow DOM 批注卡直接建卡并支持连续标注，「编辑器微调」保留画布入口；截图落 `Downloads/nudge` 且 `captureVisibleTab` 失败不再丢 capture | `56ce6fe` |
 | 2026-12-12 | 文档同步：README 更新入口与页面内批注主线，AGENTS 改写硬约束 7（批注分层），handoff 登记 ND-08 | `28a3bbd` |
 | 2026-12-12 | 卡片正文只保留 repo 展示名并强制隔离 worktree，修复绝对路径诱导绕过 worktree（ND-07） | `6637dd0` |
