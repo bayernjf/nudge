@@ -706,7 +706,8 @@ document.addEventListener('keydown', (event) => {
 let participants: ParticipantRef[] = [];
 let pickedAssignee: ParticipantRef | null = null;
 let visibleParticipants: ParticipantRef[] = [];
-let activeOption = 0;
+/** Row index inside the rendered list, counting the "Unassigned" row when present. */
+let activeRow = 0;
 
 function assigneeLabel(participant: ParticipantRef): string {
   return `${participant.name}（${participant.type}）`;
@@ -714,8 +715,8 @@ function assigneeLabel(participant: ParticipantRef): string {
 
 /**
  * The list opens with an "Unassigned" row so the choice can be undone, then one
- * row per participant. Only the participants take part in keyboard navigation;
- * clearing is a mouse action and stays out of the arrow order.
+ * row per participant. The search term hides that row, so every index below is
+ * expressed as a row offset rather than a participant index.
  */
 function renderOptions(): void {
   const term = nodes.assigneeSearch.value.trim().toLowerCase();
@@ -724,13 +725,14 @@ function renderOptions(): void {
         `${participant.name} ${participant.type}`.toLowerCase().includes(term),
       )
     : participants.slice();
-  activeOption = Math.max(0, Math.min(activeOption, visibleParticipants.length - 1));
+  const offset = term ? 0 : 1;
+  activeRow = Math.max(0, Math.min(activeRow, visibleParticipants.length + offset - 1));
   nodes.assigneeList.textContent = '';
 
   if (!term) {
     const none = document.createElement('button');
     none.type = 'button';
-    none.className = 'assignee-option' + (pickedAssignee === null ? ' active' : '');
+    none.className = 'assignee-option' + (activeRow === 0 ? ' active' : '');
     none.dataset.none = '1';
     none.setAttribute('role', 'option');
     none.setAttribute('aria-selected', String(pickedAssignee === null));
@@ -755,7 +757,7 @@ function renderOptions(): void {
   visibleParticipants.forEach((participant, index) => {
     const option = document.createElement('button');
     option.type = 'button';
-    option.className = 'assignee-option' + (index === activeOption ? ' active' : '');
+    option.className = 'assignee-option' + (index + offset === activeRow ? ' active' : '');
     option.dataset.index = String(index);
     option.setAttribute('role', 'option');
     option.setAttribute('aria-selected', String(participant === pickedAssignee));
@@ -788,16 +790,23 @@ function positionMenu(): void {
   }
 }
 
+/** Keeps the keyboard row visible; the menu caps at 252px, so long lists scroll. */
+function scrollActiveIntoView(): void {
+  const row = nodes.assigneeList.querySelector('.assignee-option.active') as HTMLElement | null;
+  row?.scrollIntoView({ block: 'nearest' });
+}
+
 function openMenu(): void {
   if (nodes.assigneeMenu.hidden === false) return;
   nodes.assigneeSearch.value = '';
-  activeOption = Math.max(0, pickedAssignee ? participants.indexOf(pickedAssignee) : 0);
+  activeRow = pickedAssignee ? Math.max(1, 1 + participants.indexOf(pickedAssignee)) : 0;
   renderOptions();
   nodes.assigneeMenu.hidden = false;
   nodes.assigneeBtn.setAttribute('aria-expanded', 'true');
   positionMenu();
   nodes.assigneeSearch.focus();
   nodes.assigneeSearch.select();
+  scrollActiveIntoView();
 }
 
 function closeMenu(): void {
@@ -819,25 +828,30 @@ nodes.assigneeBtn.addEventListener('click', () => {
 });
 
 nodes.assigneeSearch.addEventListener('input', () => {
-  activeOption = 0;
+  activeRow = 0;
   renderOptions();
 });
 
 nodes.assigneeSearch.addEventListener('keydown', (event) => {
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     event.preventDefault();
-    if (!visibleParticipants.length) return;
+    const noneCount = nodes.assigneeSearch.value.trim() ? 0 : 1;
+    const rowCount = visibleParticipants.length + noneCount;
+    if (!rowCount) return;
     const step = event.key === 'ArrowDown' ? 1 : -1;
-    activeOption = (activeOption + step + visibleParticipants.length) % visibleParticipants.length;
+    activeRow = (activeRow + step + rowCount) % rowCount;
     renderOptions();
-    (nodes.assigneeList.querySelector('.assignee-option.active') as HTMLElement | null)?.scrollIntoView({
-      block: 'nearest',
-    });
+    scrollActiveIntoView();
     return;
   }
   if (event.key === 'Enter') {
     event.preventDefault();
-    const participant = visibleParticipants[activeOption];
+    const noneCount = nodes.assigneeSearch.value.trim() ? 0 : 1;
+    if (noneCount && activeRow === 0) {
+      pick(null);
+      return;
+    }
+    const participant = visibleParticipants[activeRow - noneCount];
     if (participant) pick(participant);
     return;
   }
