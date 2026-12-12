@@ -722,7 +722,12 @@ function mountCard(input: CardInput): void {
       const capture = stored['nudge.lastCapture'] as Record<string, unknown> | undefined;
       if (!capture) return;
       await chrome.storage.local.set({
-        'nudge.lastCapture': { ...capture, note: noteEl.value, acceptance: acceptanceEl.value },
+        'nudge.lastCapture': {
+          ...capture,
+          note: noteEl.value,
+          acceptance: acceptanceEl.value,
+          assignee: selectedAssignee(),
+        },
       });
     } catch {
       // The editor simply opens with empty fields; never block the jump.

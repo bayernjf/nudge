@@ -276,11 +276,64 @@ function drawSelection(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement,
   ctx.restore();
 }
 
+/**
+ * Outline the element the picker grabbed. A full-page screenshot gives no clue
+ * which pixel the card is about, so the editor draws the anchor box as an
+ * overlay; it stays out of `composeAnnotated` so exports only carry what the
+ * user drew.
+ */
+function drawAnchor(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement): void {
+  const capture = current;
+  const rect = capture?.anchor?.rect;
+  if (!capture || !rect) return;
+  const dpr = capture.page.dpr || 1;
+  const x = rect.x * dpr;
+  const y = rect.y * dpr;
+  const w = Math.max(2, rect.width * dpr);
+  const h = Math.max(2, rect.height * dpr);
+  const unit = Math.max(1.5, canvas.width * 0.0015);
+  ctx.save();
+  ctx.setLineDash([unit * 5, unit * 3.5]);
+  ctx.strokeStyle = 'rgba(6, 10, 18, 0.6)';
+  ctx.lineWidth = unit * 2.6;
+  ctx.strokeRect(x, y, w, h);
+  ctx.setLineDash([unit * 5, unit * 3.5]);
+  ctx.strokeStyle = '#6f96ff';
+  ctx.lineWidth = unit;
+  ctx.strokeRect(x, y, w, h);
+  ctx.restore();
+
+  const size = Math.max(11, canvas.width * 0.0115);
+  const label = `${capture.anchor.tag} · ${Math.round(rect.width)}×${Math.round(rect.height)}`;
+  ctx.font = `600 ${size}px ${ANNOTATE_FAMILY}`;
+  const textWidth = ctx.measureText(label).width;
+  const padX = size * 0.5;
+  const padY = size * 0.34;
+  const boxW = textWidth + padX * 2;
+  const boxH = size + padY * 2;
+  const above = y - boxH - size * 0.4 >= 0;
+  const boxY = above ? y - boxH - size * 0.4 : y + size * 0.4;
+  ctx.save();
+  ctx.beginPath();
+  if (typeof ctx.roundRect === 'function') ctx.roundRect(x, boxY, boxW, boxH, size * 0.4);
+  else ctx.rect(x, boxY, boxW, boxH);
+  ctx.fillStyle = 'rgba(8, 12, 20, 0.92)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(111, 150, 255, 0.8)';
+  ctx.lineWidth = Math.max(1, unit * 0.8);
+  ctx.stroke();
+  ctx.fillStyle = '#dbe4ff';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText(label, x + padX, boxY + padY + size * 0.82);
+  ctx.restore();
+}
+
 function renderBoard(): void {
   const ctx = nodes.board.getContext('2d');
   if (!ctx || !baseImage) return;
   ctx.clearRect(0, 0, nodes.board.width, nodes.board.height);
   ctx.drawImage(baseImage, 0, 0);
+  drawAnchor(ctx, nodes.board);
   for (const a of current?.annotations ?? []) drawAnnotation(ctx, nodes.board, a);
   const picked = selected >= 0 ? current?.annotations[selected] : undefined;
   if (picked) drawSelection(ctx, nodes.board, picked);
@@ -356,6 +409,7 @@ function render(capture: Capture | null): void {
 
   nodes.note.value = capture.note ?? '';
   nodes.acceptance.value = capture.acceptance ?? '';
+  combo?.select(capture.assignee ?? null, { focus: false });
   nodes.file.disabled = false;
 
   if (capture.screenshot) loadBaseImage(capture.screenshot);
@@ -890,8 +944,10 @@ async function init(): Promise<void> {
   syncZoom();
   syncFocus();
   settings = await loadSettings();
-  render(await loadCapture());
+  // The combobox must exist before the capture is rendered: the card may have
+  // staged an assignee and the dropdown is the only place that can show it.
   mountCombo();
+  render(await loadCapture());
   void loadParticipants();
 }
 

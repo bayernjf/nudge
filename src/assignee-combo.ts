@@ -51,7 +51,7 @@ export interface AssigneeCombo<T extends ComboParticipant = ComboParticipant> {
   setParticipants(list: T[]): void;
   setHint(text: string): void;
   selected(): T | null;
-  select(participant: T | null): void;
+  select(participant: T | null, options?: { focus?: boolean }): void;
 }
 
 let sequence = 0;
@@ -212,11 +212,11 @@ export function mountAssigneeCombo<T extends ComboParticipant = ComboParticipant
     button.setAttribute('aria-expanded', 'false');
   }
 
-  function select(participant: T | null): void {
+  function select(participant: T | null, selectOptions?: { focus?: boolean }): void {
     picked = participant;
     value.textContent = participant ? label(participant) : texts.clear;
     close();
-    button.focus();
+    if (selectOptions?.focus !== false) button.focus();
     options.onChange?.(participant);
   }
 
