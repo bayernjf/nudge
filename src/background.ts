@@ -127,6 +127,49 @@ function createMenus(): void {
   });
 }
 
+const EDITOR_SOURCE_KEY = 'nudge.editorSource';
+
+interface EditorSourceMap {
+  [editorTabId: string]: number;
+}
+
+async function rememberEditorSource(editorTabId: number | undefined, sourceTabId: number | undefined): Promise<void> {
+  if (editorTabId === undefined || sourceTabId === undefined || editorTabId === sourceTabId) return;
+  const stored = ((await chrome.storage.session.get(EDITOR_SOURCE_KEY))[EDITOR_SOURCE_KEY] ?? {}) as EditorSourceMap;
+  stored[String(editorTabId)] = sourceTabId;
+  await chrome.storage.session.set({ [EDITOR_SOURCE_KEY]: stored });
+}
+
+async function openEditorTab(sourceTabId: number | undefined): Promise<void> {
+  const created = await chrome.tabs.create({
+    url: chrome.runtime.getURL('editor.html'),
+    ...(sourceTabId === undefined ? {} : { openerTabId: sourceTabId }),
+  });
+  await rememberEditorSource(created.id, sourceTabId);
+}
+
+/**
+ * Closing the editor with its ✕ or ⌘W must land back on the page the pick came
+ * from. Chrome otherwise activates whatever tab was used last, which is rarely
+ * the board the card was drawn on.
+ */
+chrome.tabs.onRemoved.addListener((tabId) => {
+  void (async () => {
+    const stored = ((await chrome.storage.session.get(EDITOR_SOURCE_KEY))[EDITOR_SOURCE_KEY] ?? {}) as EditorSourceMap;
+    const source = stored[String(tabId)];
+    if (source === undefined) return;
+    delete stored[String(tabId)];
+    await chrome.storage.session.set({ [EDITOR_SOURCE_KEY]: stored });
+    try {
+      const tab = await chrome.tabs.get(source);
+      await chrome.tabs.update(source, { active: true });
+      await chrome.windows.update(tab.windowId, { focused: true });
+    } catch {
+      // The source tab is gone too; nothing to restore.
+    }
+  })();
+});
+
 chrome.runtime.onInstalled.addListener(() => {
   createMenus();
   void syncActionTitle();
@@ -142,7 +185,8 @@ chrome.contextMenus.onClicked.addListener((info) => {
     return;
   }
   if (info.menuItemId === 'nudge.editor') {
-    void chrome.tabs.create({ url: chrome.runtime.getURL('editor.html') });
+    const sourceTab = (info as { tab?: chrome.tabs.Tab }).tab;
+    void openEditorTab(sourceTab?.id);
     return;
   }
   if (info.menuItemId === 'nudge.settings') {
@@ -335,7 +379,7 @@ async function fileCardFromLastCapture(input: FileCardMessage['payload']): Promi
   return { ...result, shotPath };
 }
 
-chrome.runtime.onMessage.addListener((message: IncomingMessage, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message: IncomingMessage, sender, sendResponse) => {
   if (message?.type === 'nudge.get-shortcut') {
     void (async () => {
       sendResponse({ shortcut: await pickerShortcut() });
@@ -421,7 +465,7 @@ chrome.runtime.onMessage.addListener((message: IncomingMessage, _sender, sendRes
   if (message?.type === 'nudge.open-editor') {
     void (async () => {
       try {
-        await chrome.tabs.create({ url: chrome.runtime.getURL('editor.html') });
+        await openEditorTab(sender.tab?.id);
         sendResponse({ ok: true });
       } catch (error) {
         sendResponse({ ok: false, error: String(error) });
