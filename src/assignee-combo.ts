@@ -222,7 +222,13 @@ export function mountAssigneeCombo<T extends ComboParticipant = ComboParticipant
 
   function setParticipants(next: T[]): void {
     participants = next;
-    if (picked && !next.includes(picked)) picked = null;
+    // A restored pick arrives as a plain object, so an identity check would
+    // drop it; rebind to the roster entry with the same id and type instead.
+    const held = picked;
+    if (held) {
+      picked = next.find((item) => item.id === held.id && item.type === held.type) ?? null;
+      value.textContent = picked ? label(picked) : texts.clear;
+    }
     setHint(next.length ? texts.count(next.length) : texts.none);
     if (!menu.hidden) render();
   }
