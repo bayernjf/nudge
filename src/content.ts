@@ -537,49 +537,7 @@ textarea {
 }
 textarea:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, .18); }
 textarea::placeholder { color: #64748b; }
-.assignee { position: relative; }
-.assignee-btn {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%;
-  border: 1px solid rgba(148, 163, 184, .22); background: rgba(2, 6, 23, .55);
-  color: #e2e8f0; border-radius: 9px; padding: 8px 10px;
-  font: 12.5px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
-  text-align: left; cursor: pointer;
-}
-.assignee-btn:hover { border-color: rgba(148, 163, 184, .38); }
-.assignee-btn:focus-visible { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, .18); outline: none; }
-.assignee-btn[aria-expanded="true"] { border-color: #3b82f6; }
-.assignee-value { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.assignee-caret { flex: none; color: #64748b; font-size: 9px; }
-.assignee-menu {
-  position: fixed; z-index: 2147483647; display: flex; flex-direction: column; gap: 6px;
-  padding: 8px; border-radius: 10px; border: 1px solid rgba(148, 163, 184, .24);
-  background: #0b0e13; box-shadow: 0 18px 40px rgba(0, 0, 0, .55);
-}
-.assignee-menu[hidden] { display: none !important; }
-.assignee-search {
-  flex: 0 0 auto; width: 100%; border: 1px solid rgba(148, 163, 184, .22); background: rgba(2, 6, 23, .75);
-  color: #e2e8f0; border-radius: 7px; padding: 6px 9px;
-  font: 11.5px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif; outline: none;
-}
-.assignee-search:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, .18); }
-.assignee-search::placeholder { color: #64748b; }
-.assignee-list { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; min-height: 0; }
-.assignee-list::-webkit-scrollbar { width: 8px; }
-.assignee-list::-webkit-scrollbar-track { background: transparent; }
-.assignee-list::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, .28); border-radius: 99px; }
-.assignee-list::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, .45); }
-.assignee-option {
-  display: flex; align-items: center; gap: 6px; width: 100%; min-height: 30px; padding: 7px 8px;
-  border: 0; border-radius: 7px; background: transparent; color: #cbd5e1;
-  font: 11.5px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
-  text-align: left; cursor: pointer;
-}
-.assignee-option:hover, .assignee-option.active { background: rgba(148, 163, 184, .12); color: #f8fafc; }
-.assignee-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.assignee-option[aria-selected="true"] { color: #f8fafc; }
-.assignee-mark { flex: none; width: 12px; color: #60a5fa; visibility: hidden; }
-.assignee-option[aria-selected="true"] .assignee-mark { visibility: visible; }
-.assignee-empty { padding: 6px 8px; font-size: 11px; color: #64748b; }
+/* @@ASSIGNEE_COMBO@@ */
 .assignee-hint { display: block; font-style: normal; font-size: 10.5px; color: #64748b; margin-top: 4px; }
 .actions { display: flex; align-items: stretch; gap: 8px; padding: 2px 14px 12px; }
 .actions button { flex: 1 1 0; min-width: 0; white-space: nowrap; text-align: center; }
