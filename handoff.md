@@ -104,6 +104,8 @@ ND-01 已于 2026-12-12 联调完成；以下为当时的前置核实结论，�
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-12 | 交互重构（ND-08）：图标 / Alt+Shift+N / 右键菜单直达选取，popup 改 `options_ui` 设置页，页面内 shadow DOM 批注卡直接建卡并支持连续标注，「编辑器微调」保留画布入口；截图落 `Downloads/nudge` 且 `captureVisibleTab` 失败不再丢 capture | `56ce6fe` |
+| 2026-12-12 | 文档同步：README 更新入口与页面内批注主线，AGENTS 改写硬约束 7（批注分层），handoff 登记 ND-08 | `28a3bbd` |
 | 2026-12-12 | 卡片正文只保留 repo 展示名并强制隔离 worktree，修复绝对路径诱导绕过 worktree（ND-07） | `6637dd0` |
 | 2026-12-12 | 截图落盘并在卡片正文写入本地路径（A 方案）；删除 background 里重复的 `repo:` 追加 | `e46083c` |
 | 2026-12-12 | 建卡 body 抽成 `buildCreateCardBody` 进 `capture.ts`；worker 复用 capture 的设置读取，新增 `nudge.list-participants` | `da66c56` |
