@@ -15,6 +15,7 @@
 | ND-04 | 建卡请求契约测试 | done | p3 | self | `buildCreateCardBody` 抽成纯函数；`tests/card.test.js` 锁定字段白名单、backlog 与 assignee 形状，并在 zeus 仓可读时比对 `CreateBoardTaskInput`／`BOARD_STATUSES`／`ParticipantType` | `tests/card.test.js`、`src/capture.ts` | 2026-12-12 |
 | ND-05 | 编辑器画布缩放 | done | p3 | self | 「适应 / 原始尺寸」切换（键 0）+ 专注模式隐藏侧栏（键 F）均真机验证 | `src/editor.ts`、`src/editor.css` | 2026-12-12 |
 | ND-06 | 建卡成功后自动打开看板 | done | p3 | self | 新设置 `autoOpenBoard`（默认开，popup「连接设置」可关）；成功后 `chrome.tabs.create` 打开 `{zeusBaseUrl}/board`，打不开只在状态栏标红；真机建卡 `b-014` 后新标签落到 `/board`（本机 Chrome 未登录 model-hub，被 SSO 重定向到登录页），探针卡已清理 | `src/editor.ts`、`src/capture.ts`、`src/popup.ts` | 2026-12-12 |
+| ND-07 | 卡片正文不泄漏绝对仓库路径 | done | p1 | self | `buildDescription()` 只写 repo 展示名，并明确要求 agent 只修改 zeus 当前隔离 worktree；回归测试覆盖绝对 POSIX 路径与执行约束，`npm test` 29/29 | `src/capture.ts`、`tests/capture.test.js` | 2026-12-12 |
 <!-- /tier:todos -->
 
 ## 当前状态
@@ -27,7 +28,7 @@
 
 - `npm run typecheck` 通过
 - `npm run build` 通过，产出 `dist/`（manifest、popup、注入脚本齐全）
-- `npm test` 28/28 通过（selector 锚点降级 / annotate 几何 / capture 正文、文件名与看板地址 / card 契约四组）
+- `npm test` 29/29 通过（selector 锚点降级 / annotate 几何 / capture 正文、文件名与看板地址 / card 契约四组）
 - 真机（example.com）：截图预览、矩形框、箭头、撤销、清空均正常落盘并持久化
 - 真机（bayjf-next.pages.dev）：选取元素 → 锚点 → 画框/箭头 → 文字标注 → 填批注与验收标准 → 关掉 popup 重开，批注、标注、验收标准全部保留（ND-03 复验完成）
 - 真机（next.bayjf.com）：点「创建卡片」→ 合成 PNG 落 `~/Downloads/nudge/`（2716×1752 RGBA）→ 建卡返回 `b-016`/`b-017`，看板可见，description 含 `### 截图` 与绝对路径
@@ -98,6 +99,7 @@ ND-01 已于 2026-12-12 联调完成；以下为当时的前置核实结论，�
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-12 | 卡片正文只保留 repo 展示名并强制隔离 worktree，修复绝对路径诱导绕过 worktree（ND-07） | `6637dd0` |
 | 2026-12-12 | 截图落盘并在卡片正文写入本地路径（A 方案）；删除 background 里重复的 `repo:` 追加 | `e46083c` |
 | 2026-12-12 | 建卡 body 抽成 `buildCreateCardBody` 进 `capture.ts`；worker 复用 capture 的设置读取，新增 `nudge.list-participants` | `da66c56` |
 | 2026-12-12 | editor 侧栏加「指派」下拉，默认不分配，失败标红不阻塞建卡（ND-02） | `2010081` |
