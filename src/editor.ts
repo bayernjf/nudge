@@ -229,10 +229,16 @@ nodes.board.addEventListener('mousedown', (event) => {
 
   if (tool === 'text') {
     textPos = point;
+    // #textInput is absolute inside .board-wrap, while `rect` is the canvas
+    // box. The canvas is centered in the stage, so map through the offset or
+    // the field lands up-left of the click.
     const rect = nodes.board.getBoundingClientRect();
+    const wrap = (nodes.board.parentElement ?? nodes.board).getBoundingClientRect();
+    const left = rect.left - wrap.left + (point.x / nodes.board.width) * rect.width;
+    const top = rect.top - wrap.top + (point.y / nodes.board.height) * rect.height;
     nodes.textInput.hidden = false;
-    nodes.textInput.style.left = `${(point.x / nodes.board.width) * rect.width}px`;
-    nodes.textInput.style.top = `${(point.y / nodes.board.height) * rect.height}px`;
+    nodes.textInput.style.left = `${left}px`;
+    nodes.textInput.style.top = `${top}px`;
     nodes.textInput.value = '';
     nodes.textInput.focus();
     return;
