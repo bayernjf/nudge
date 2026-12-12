@@ -12,6 +12,7 @@ import {
   DEFAULTS,
   loadCapture,
   loadSettings,
+  normalizeRepos,
   saveSettings,
   type Capture,
   type Settings,
@@ -43,7 +44,7 @@ const nodes = {
   status: el<HTMLElement>('status'),
   zeusBaseUrl: el<HTMLInputElement>('zeusBaseUrl'),
   zeusToken: el<HTMLInputElement>('zeusToken'),
-  defaultRepo: el<HTMLInputElement>('defaultRepo'),
+  repos: el<HTMLTextAreaElement>('repos'),
   autoOpenBoard: el<HTMLInputElement>('autoOpenBoard'),
   autoOpenEditor: el<HTMLInputElement>('autoOpenEditor'),
   saveSettings: el<HTMLButtonElement>('saveSettings'),
@@ -94,7 +95,7 @@ async function load(): Promise<void> {
   const settings = await loadSettings();
   nodes.zeusBaseUrl.value = settings.zeusBaseUrl;
   nodes.zeusToken.value = settings.zeusToken;
-  nodes.defaultRepo.value = settings.defaultRepo;
+  nodes.repos.value = settings.repos.join('\n');
   nodes.autoOpenBoard.checked = settings.autoOpenBoard;
   nodes.autoOpenEditor.checked = settings.autoOpenEditor;
   render(await loadCapture());
@@ -105,10 +106,12 @@ nodes.openEditor.addEventListener('click', () => {
 });
 
 nodes.saveSettings.addEventListener('click', () => {
+  const repos = normalizeRepos(nodes.repos.value.split('\n'), '');
   const next: Settings = {
     zeusBaseUrl: nodes.zeusBaseUrl.value.trim() || DEFAULTS.zeusBaseUrl,
     zeusToken: nodes.zeusToken.value.trim(),
-    defaultRepo: nodes.defaultRepo.value.trim(),
+    repos,
+    defaultRepo: repos[0] ?? '',
     autoOpenBoard: nodes.autoOpenBoard.checked,
     autoOpenEditor: nodes.autoOpenEditor.checked,
   };

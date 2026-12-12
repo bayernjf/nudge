@@ -8,6 +8,7 @@ import { cp, readFile, writeFile } from 'node:fs/promises';
 
 const STATIC = [
   '_locales',
+  'icons',
   'manifest.json',
   'popup.html',
   'popup.css',

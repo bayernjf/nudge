@@ -16,6 +16,7 @@ import {
   buildCreateCardBody,
   buildInlineCard,
   CAPTURE_KEY,
+  descriptionLabels,
   isResumableCapture,
   loadCapture,
   loadSettings,
@@ -295,7 +296,7 @@ interface CaptureMessage {
 /** The in-page card submits text only; the worker owns screenshot + body. */
 interface FileCardMessage {
   type: 'nudge.file-card';
-  payload: { note: string; acceptance: string; assignee: ParticipantRef | null };
+  payload: { note: string; acceptance: string; assignee: ParticipantRef | null; repo?: string };
 }
 
 interface OpenEditorMessage {
@@ -424,13 +425,15 @@ async function fileCardFromLastCapture(input: FileCardMessage['payload']): Promi
 
   const settings = await loadSettings();
   const shotPath = await persistShot(capture.screenshot, capture);
+  const repo = (input.repo ?? '').trim() || settings.defaultRepo;
   const payload = buildInlineCard(
     capture,
     input.note,
     input.acceptance,
     input.assignee,
-    settings.defaultRepo,
+    repo,
     shotPath,
+    descriptionLabels(chrome.i18n.getUILanguage()),
   );
   const result = await createCard(payload);
   return { ...result, shotPath };

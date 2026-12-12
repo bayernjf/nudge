@@ -56,6 +56,21 @@
   "card_unassigned": {
     "message": "不分配"
   },
+  "card_repo": {
+    "message": "仓库"
+  },
+  "card_no_repos": {
+    "message": "还没有常用仓库，先去设置里添加"
+  },
+  "card_repo_none": {
+    "message": "用默认仓库"
+  },
+  "card_repo_hint": {
+    "message": "改选会置顶，下次默认用它"
+  },
+  "card_repo_empty_hint": {
+    "message": "在设置里添加常用仓库"
+  },
   "card_search_ph": {
     "message": "搜索名字或角色"
   },
@@ -209,6 +224,9 @@
   "editor_field_assignee": {
     "message": "指派"
   },
+  "editor_field_repo": {
+    "message": "仓库"
+  },
   "editor_assignee_loading": {
     "message": "加载中…"
   },
@@ -293,8 +311,11 @@
   "popup_zeus_token": {
     "message": "zeus token"
   },
-  "popup_default_repo": {
-    "message": "默认 repo"
+  "popup_repos": {
+    "message": "常用仓库"
+  },
+  "popup_repos_ph": {
+    "message": "一行一个仓库路径，第一行作为默认；在卡片里改选会把该项置顶"
   },
   "popup_auto_board": {
     "message": "建卡成功后自动打开看板"

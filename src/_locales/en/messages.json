@@ -56,6 +56,21 @@
   "card_unassigned": {
     "message": "Unassigned"
   },
+  "card_repo": {
+    "message": "Repo"
+  },
+  "card_no_repos": {
+    "message": "No repos yet — add them in settings"
+  },
+  "card_repo_none": {
+    "message": "Use the default repo"
+  },
+  "card_repo_hint": {
+    "message": "Picking another pins it to the top for next time"
+  },
+  "card_repo_empty_hint": {
+    "message": "Add repos in settings"
+  },
   "card_search_ph": {
     "message": "Search name or role"
   },
@@ -209,6 +224,9 @@
   "editor_field_assignee": {
     "message": "Assignee"
   },
+  "editor_field_repo": {
+    "message": "Repo"
+  },
   "editor_assignee_loading": {
     "message": "Loading…"
   },
@@ -293,8 +311,11 @@
   "popup_zeus_token": {
     "message": "zeus token"
   },
-  "popup_default_repo": {
-    "message": "Default repo"
+  "popup_repos": {
+    "message": "Repos"
+  },
+  "popup_repos_ph": {
+    "message": "One repo path per line; the first line is the default. Picking another on a card moves it to the top."
   },
   "popup_auto_board": {
     "message": "Open the board after a card is filed"
