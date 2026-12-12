@@ -1,10 +1,10 @@
 # Handoff — nudge
 
-> 更新时间：2026-12-12
+> 更新时间：2026-12-13
 
 ## 待办登记（标准）
 
-> 本段是本仓唯一活跃待办入口。最近同步：2026-12-12
+> 本段是本仓唯一活跃待办入口。最近同步：2026-12-13
 
 <!-- tier:todos v1 -->
 | id | title | status | priority | owner | next | evidence | updated |
@@ -28,6 +28,7 @@
 | ND-17 | 底栏三键统一两字 | done | p2 | self | 「继续选取」更名「重选」，三键均为两字，墨宽天然一致；删除 `.spread` 与 `4em` 盒子；Playwright 实测按钮 103.09/103.10/103.09、墨宽 23.64×3、左右留白 39.72/39.73 | `src/content.ts` | 2026-12-13 |
 | ND-18 | i18n：中英双语 | done | p1 | self | `default_locale: en` + `_locales/{en,zh_CN}` 113 键；manifest 文案走 `__MSG_*`，静态页用 `data-i18n*` + `applyI18n()`，`content.ts` 内联同名 `t()`（注入脚本不能 import）；真机中文、去 zh_CN 的英文副本双向验证 | `src/_locales/*`、`src/i18n.ts`、`src/{content,background,popup,editor}.ts`、`src/{popup,editor}.html` | 2026-12-13 |
 | ND-19 | 快捷键读真实绑定 | done | p1 | self | 三处硬编码 `Alt+Shift+N` 改为 `chrome.commands.getAll()` 驱动；mac 真机显示 `nudge · 点击进入选取 (⌥⇧N)`；未绑定时整句省略；manifest 默认标题不含按键，SW 重启回落也不撒谎 | `src/background.ts`、`src/i18n.ts`、`src/content.ts`、`src/manifest.json` | 2026-12-13 |
+| ND-20 | zeus 内引导安装 nudge | pending | p2 | self | 先定分发方式再谈引导：现在是「加载未打包扩展」，普通用户装不了，文案无从写起。分发候选：打包 `.crx` 内部分发 / 上架 Chrome 商店（需 $5 开发者号 + 审核）/ 保持未打包 + 只给本机。落地点候选：① 看板首屏或空态一条「用 nudge 一键建卡」提示，带安装说明链接；② 详情面板加「用 nudge 反馈」入口，未检测到扩展时降级成安装引导；③ `zeus/README` 的 onboarding 段。检测手段可用 `document.documentElement.dataset` 之外的方式，例如扩展注入的 `#__nudge_root` 或页面上发一版 `window.postMessage` 握手。属主待定：引导 UI 落在 zeus 仓（`src/http/board-page.ts`），nudge 只提供安装说明页 | 待讨论 | 2026-12-13 |
 <!-- /tier:todos -->
 
 ## 当前状态
