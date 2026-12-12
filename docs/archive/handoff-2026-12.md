@@ -27,3 +27,4 @@
 | 2026-12-12 | 修文字工具输入框不跟点击点：`#textInput` 绝对定位在 `.board-wrap` 上，却只按 canvas 自身矩形算偏移，画布居中留白（示例 44×88px）没算进去；改为叠加 stage 偏移，Playwright 探针实测 delta 1px | `fa33210` |
 | 2026-12-13 | 页面内批注卡操作区重排：头部只留品牌与右上关闭 ✕，「编辑」入口并入底栏，与建卡 / 继续选取并排 | `56f7c2d` |
 | 2026-12-13 | 修 Esc 穿透：选取态与批注卡的 Esc 只 `preventDefault` 没停传播，页面自己的 Esc（关详情面板等）照常触发；改挂 `window` capture 并 `stopPropagation` + `stopImmediatePropagation`。Playwright 对照：旧版页面收到 1 次，新版 0 次 | `94a6a7f` |
+| 2026-12-13 | 批注卡底栏定为三键等宽居中：`建卡` / `标注` / `继续选取`（`flex: 1 1 0`），「编辑」改名「标注」 | `4f690ba` |
