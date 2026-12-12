@@ -35,6 +35,7 @@
 | ND-24 | 指派下拉单一组件 | done | p1 | self | 此前卡片与编辑器各写一份（结构 / 键盘 / 定位全重复，配色靠手调漂移）；现由 `src/assignee-combo.ts` 生成 DOM 并挂事件，宿主只传 `texts` / `hint` / `ariaLabel`；`content.ts` 顶部 import 共享模块（boot 走动态 import，依赖已进 `web_accessible_resources`）；卡片补「不指派」行与组件 `destroy()`；编辑器 42 行 196/1342、卡片 41 行 197/1310、滚动条 8px，`npm test` 37/37 | `src/assignee-combo.ts`、`src/content.ts`、`src/editor.{html,ts}`、`src/manifest.json` | 2026-12-13 |
 | ND-25 | 文字墨迹对齐 + 去选择工具 | done | p2 | self | 删掉冗余「选择」工具：`rect` 本就是默认值，且任意工具下点已有批注都能拖动，按钮只切换 cursor；`V` 键、`select` 分支与工具切换判断一并移除，速查表工具行改 `R/A/T`。文字偏移根因是 `textBaseline='top'` 对齐 em 方框顶，而 CJK 墨迹从下方约 0.1em 才开始；改为 `inkBox()`（`measureText('汉')` 取 `actualBoundingBoxAscent/Left`）+ `textBaseline='alphabetic'`，落点 `(x+ink.left, y+ink.ascent)`；输入框仍按内容盒对齐点击点，保证打字与落笔一致。Playwright 像素测量：提交后墨迹距点击点 dx/dy 0.5/0.5（改前 4/4），输入框阶段差 1/0.77；孤儿 i18n 键 `tool_select*` 清理，133→131，`npm test` 37/37 | `src/editor.{ts,html}`、`src/shortcuts.ts`、`src/_locales/*` | 2026-12-13 |
 | ND-26 | 卡片→编辑器指派丢失 + 选中元素无标记 | done | p1 | self | 两个断点。① 卡片虽显示 `auriga（agent）`，但 `stageDraftForEditor()` 只 stage `note`/`acceptance`，指派根本没带进 `nudge.lastCapture`；更深一层是点击菜单行时 `document` 上的 `pointerdown` 在 shadow DOM 里拿到的是宿主元素（retarget），判定「点在外部」→ 菜单自关 → 行的 `click` 落到已隐藏元素上，选中从未生效。改用 `event.composedPath()` 判断，`select()` 增 `{ focus: false }` 供初始化静默恢复。② 整页截图看不出卡片指的是哪个元素，编辑器新增 `drawAnchor()`：按 `anchor.rect × dpr` 画虚线锚点框 + `tag · 宽×高` 标签，只进 `renderBoard`、不进 `composeAnnotated`，导出仍是用户画的东西。真机复核：卡片选中 `auriga（agent）`→ 编辑器指派同为 `auriga（agent）`，锚点框 `select · 170×37` 落在元素上 | `src/assignee-combo.ts`、`src/capture.ts`、`src/content.ts`、`src/editor.ts` | 2026-12-13 |
+| ND-27 | 编辑器关闭后应回来源页 | done | p2 | self | 原来 `chrome.tabs.create` 不带 `openerTabId`，关闭编辑器后 Chrome 激活「上一个用过的标签」，常落在无关页面。改为打开时把来源 `sender.tab.id` / `info.tab.id` 记进 `chrome.storage.session`（`nudge.editorSource`，键为编辑器 tabId），并在 `chrome.tabs.onRemoved` 里 `tabs.update(source, { active: true })` + `windows.update(windowId, { focused: true })`；来源页已关则忽略。会话级存储让 service worker 休眠重启后映射仍在。真机：看板点标注 → 打开编辑器 → 切到 GitHub 标签 → 切回编辑器 → 点 ✕，落回看板而非 GitHub | `src/background.ts` | 2026-12-13 |
 <!-- /tier:todos -->
 
 ## 当前状态
@@ -123,11 +124,11 @@ ND-01 已于 2026-12-12 联调完成；以下为当时的前置核实结论，�
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-13 | 编辑器关闭回来源页：打开时记录 `sender.tab.id` 到 `chrome.storage.session`，`tabs.onRemoved` 里重新激活来源标签并聚焦其窗口；真机验证从 GitHub 标签返回时落回看板 | `pending` |
 | 2026-12-13 | 卡片→编辑器两处断点：指派在 `stageDraftForEditor()` 里漏 stage，且卡片在 shadow root，`document` 的 `pointerdown` 拿到宿主元素就判「点外面」把菜单关了，行的 click 打不到已隐藏行（`composedPath()` 修）；编辑器补 `drawAnchor()` 虚线锚点框 + `tag · 宽×高` 标签，仅预览不导出 | `c03c1e5` |
 | 2026-12-13 | 编辑器两处收口：删掉冗余「选择」工具（默认框选、点批注任何工具都能拖），`V` 键与 cursor 分支一并移除；文字改按墨迹定位——`inkBox()` 量 CJK 偏移，`textBaseline='alphabetic'` 落到墨迹左上，Playwright 实测提交后距点击点 0.5px（改前约 4px）；孤儿键 `tool_select*` 删除（133→131） | `50a9784` |
 | 2026-12-13 | 指派下拉抽成真组件：`src/assignee-combo.ts` 自带 DOM、搜索、键盘、定位、外部关闭与 `destroy()`，卡片与编辑器只传文案；`content.js` 经 `content-boot` 动态 import 载入，`assignee-combo.js` 进 `web_accessible_resources`；卡片补上「不指派」回退行，`name（type）` 收敛为一个默认实现；两处回归：编辑器 42 行 196/1342、卡片 41 行 197/1310，滚动条均 8px | `992cf4c` |
 | 2026-12-13 | 编辑器指派改可搜索 combobox，与卡片同源：抽出 `src/assignee-combo.css` 单一源，`--combo-*` 令牌承载两套配色，`scripts/build.mjs` 在构建期替换 `/* @@ASSIGNEE_COMBO@@ */`（保持 tsc-only，不引打包器）；修掉「不分配」与首项同时高亮、搜索后 Enter 选错行、重开不滚动到已选项；41 人压测菜单 252、搜索 32、列表 196/1342、滚动条 8，卡片侧指标不变 | `af2dcfe` |
-| 2026-12-13 | 指派下拉多条表现：搜索框 `flex: 0 0 auto` 防压缩、长名字 `nowrap`+省略号、行高下限 30px、滚动条补透明轨道与 hover（8px 半透明）；40 行压测菜单 252px 内部滚动，`npm test` 37/37 | `77bb5dc` |
 
 ## 归档惯例
 
