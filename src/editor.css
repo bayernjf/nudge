@@ -264,6 +264,11 @@ main.focus .side {
   align-items: baseline;
 }
 
+/* An author `display` beats the UA rule for [hidden], so opt out explicitly. */
+.row[hidden] {
+  display: none;
+}
+
 .label {
   color: var(--muted);
   font-size: 12px;
