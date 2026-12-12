@@ -26,6 +26,8 @@ export interface Capture {
   };
   note: string;
   acceptance: string;
+  /** Picked in the in-page card; carried so the editor does not lose it. */
+  assignee?: ParticipantRef | null;
   screenshot: string | null;
   annotations: Annotation[];
   capturedAt: string;

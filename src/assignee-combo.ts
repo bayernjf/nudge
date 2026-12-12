@@ -51,7 +51,7 @@ export interface AssigneeCombo<T extends ComboParticipant = ComboParticipant> {
   setParticipants(list: T[]): void;
   setHint(text: string): void;
   selected(): T | null;
-  select(participant: T | null): void;
+  select(participant: T | null, options?: { focus?: boolean }): void;
 }
 
 let sequence = 0;
@@ -212,11 +212,11 @@ export function mountAssigneeCombo<T extends ComboParticipant = ComboParticipant
     button.setAttribute('aria-expanded', 'false');
   }
 
-  function select(participant: T | null): void {
+  function select(participant: T | null, selectOptions?: { focus?: boolean }): void {
     picked = participant;
     value.textContent = participant ? label(participant) : texts.clear;
     close();
-    button.focus();
+    if (selectOptions?.focus !== false) button.focus();
     options.onChange?.(participant);
   }
 
@@ -285,6 +285,12 @@ export function mountAssigneeCombo<T extends ComboParticipant = ComboParticipant
   // would otherwise float away from its trigger.
   const onPointerDown = (event: Event): void => {
     if (menu.hidden) return;
+    // The card lives in a shadow root, so a document listener sees the host
+    // element as the target instead of the row. composedPath keeps the real
+    // path, otherwise the menu closed on its own pointerdown and the following
+    // click never reached the row.
+    const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+    if (path.includes(host)) return;
     const target = event.target as Node | null;
     if (target && host.contains(target)) return;
     close();
