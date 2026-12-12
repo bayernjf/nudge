@@ -29,6 +29,7 @@
 | ND-18 | i18n：中英双语 | done | p1 | self | `default_locale: en` + `_locales/{en,zh_CN}` 113 键；manifest 文案走 `__MSG_*`，静态页用 `data-i18n*` + `applyI18n()`，`content.ts` 内联同名 `t()`（注入脚本不能 import）；真机中文、去 zh_CN 的英文副本双向验证 | `src/_locales/*`、`src/i18n.ts`、`src/{content,background,popup,editor}.ts`、`src/{popup,editor}.html` | 2026-12-13 |
 | ND-19 | 快捷键读真实绑定 | done | p1 | self | 三处硬编码 `Alt+Shift+N` 改为 `chrome.commands.getAll()` 驱动；mac 真机显示 `nudge · 点击进入选取 (⌥⇧N)`；未绑定时整句省略；manifest 默认标题不含按键，SW 重启回落也不撒谎 | `src/background.ts`、`src/i18n.ts`、`src/content.ts`、`src/manifest.json` | 2026-12-13 |
 | ND-20 | zeus 内引导安装 nudge | pending | p2 | self | 先定分发方式再谈引导：现在是「加载未打包扩展」，普通用户装不了，文案无从写起。分发候选：打包 `.crx` 内部分发 / 上架 Chrome 商店（需 $5 开发者号 + 审核）/ 保持未打包 + 只给本机。落地点候选：① 看板首屏或空态一条「用 nudge 一键建卡」提示，带安装说明链接；② 详情面板加「用 nudge 反馈」入口，未检测到扩展时降级成安装引导；③ `zeus/README` 的 onboarding 段。检测手段可用 `document.documentElement.dataset` 之外的方式，例如扩展注入的 `#__nudge_root` 或页面上发一版 `window.postMessage` 握手。属主待定：引导 UI 落在 zeus 仓（`src/http/board-page.ts`），nudge 只提供安装说明页 | 待讨论 | 2026-12-13 |
+| ND-21 | 快捷键速查表 | done | p2 | self | 新增 `src/shortcuts.ts` 单一数据源（行内容 + DOM 渲染），两处共用：① 设置页「键盘快捷键」区块 11 行（按作用域分组，mac 显示 `⌘ ↵`，实际绑定 `⌥⇧N` 随改键即时更新）；② 编辑器按 `?` 或工具条新增的 `?` 按钮弹出速查卡，12 行，Esc / ✕ / 点遮罩关闭；浮层打开时独占键盘（Esc 只关浮层、工具键不穿透）；`?` 兼容 IME 全角 `？` 与 `Shift+/`；新增 20 条 i18n 键（133 总），`tests/i18n.test.js` 锁定键集、占位符、`t()` 引用与 `__MSG_*`；Playwright 全项通过，`npm test` 37/37 | `src/shortcuts.ts`、`src/{popup,editor}.{html,css,ts}`、`src/i18n.ts`、`tests/i18n.test.js` | 2026-12-13 |
 <!-- /tier:todos -->
 
 ## 当前状态
@@ -117,11 +118,11 @@ ND-01 已于 2026-12-12 联调完成；以下为当时的前置核实结论，�
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-13 | 快捷键速查：设置页加「键盘快捷键」区块（按作用域分组、真实绑定），编辑器按 `?` 或工具条 `?` 按钮弹出速查卡（Esc 优先关浮层、工具键不穿透、点遮罩/✕ 关闭）；新增 `src/shortcuts.ts` 单一数据源与 20 条 i18n 键，`tests/i18n.test.js` 锁定键集一致性，`npm test` 37/37 | `cfcbdfb` |
 | 2026-12-13 | 全量 i18n + 快捷键修正：`_locales/en|zh_CN` 113 键、manifest `__MSG_*`、页面 `data-i18n`、`content.ts` 内联 `t()`；工具栏/首次提示/编辑器空态/设置页改读 `chrome.commands.getAll()`，真机标题显示 `nudge · 点击进入选取 (⌥⇧N)` | `e9f5c83` |
 | 2026-12-13 | 底栏第三键「继续选取」更名「重选」：三键同为两字后宽度天然一致，删除上一版 `.spread` / `width:4em` 撑开方案；Playwright 实测三键按钮 103.09/103.10/103.09、墨宽均 23.64 | `5ad5dcb` |
 | 2026-12-13 | 批注卡底栏二字标签字距撑开：`建卡` `标注` 加 `.short` 类（`letter-spacing:.9em` + 等量 `text-indent`），与四字标签视觉等宽 | `e0b2ada` |
 | 2026-12-13 | 编辑器顶栏收敛：「关闭」文字按钮改为右上 ✕ 图标（30×30），「撤销」「清空」下移到工具条右端，与「适应」「专注」用 1px 分隔线分组 | `6bd2b7f` |
-| 2026-12-13 | 选取器退出 ✕ 移到右上角；页面内批注卡的「编辑器」入口先移进卡片头部（紧跟关闭），底栏只留建卡 / 继续选取（本轮再改为并入底栏） | `6885811` |
 
 ## 归档惯例
 
