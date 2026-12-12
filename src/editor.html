@@ -27,6 +27,7 @@
           <span class="tool-sep" aria-hidden="true"></span>
           <button type="button" id="zoom" data-i18n="editor_zoom_fit" data-i18n-title="editor_zoom_title" title="Toggle fit / actual size  0">Fit</button>
           <button type="button" id="focus" data-i18n="editor_focus" data-i18n-title="editor_focus_title" title="Hide the side panel and fill the window   F">Focus</button>
+          <button type="button" id="helpBtn" class="icon-btn" data-i18n-title="editor_help_title" data-i18n-aria-label="editor_help_title" title="Keyboard shortcuts  ?" aria-label="Keyboard shortcuts">?</button>
         </div>
         <div class="board-wrap">
           <canvas id="board"></canvas>
@@ -79,6 +80,18 @@
         <p id="status" class="status" role="status"></p>
       </aside>
     </main>
+
+    <div id="help" class="help" hidden>
+      <div class="help-scrim" data-help-close></div>
+      <div class="help-card" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+        <header class="help-head">
+          <h2 id="helpTitle" data-i18n="shortcut_title">Keyboard shortcuts</h2>
+          <button type="button" id="helpClose" class="icon-btn" data-i18n-title="card_close" data-i18n-aria-label="card_close" title="Close" aria-label="Close">✕</button>
+        </header>
+        <div id="helpBody" class="help-body"></div>
+        <p class="help-foot" data-i18n="shortcut_foot"></p>
+      </div>
+    </div>
 
     <script type="module" src="editor.js"></script>
   </body>

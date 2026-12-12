@@ -337,5 +337,65 @@
   },
   "err_shot": {
     "message": "截图失败：$1"
+  },
+  "shortcut_title": {
+    "message": "键盘快捷键"
+  },
+  "shortcut_scope_global": {
+    "message": "全局"
+  },
+  "shortcut_scope_picker": {
+    "message": "选取中"
+  },
+  "shortcut_scope_card": {
+    "message": "批注卡"
+  },
+  "shortcut_scope_editor": {
+    "message": "批注编辑器"
+  },
+  "shortcut_unbound": {
+    "message": "未绑定"
+  },
+  "shortcut_start": {
+    "message": "开始选取元素"
+  },
+  "shortcut_exit": {
+    "message": "退出选取"
+  },
+  "shortcut_file": {
+    "message": "直接建卡"
+  },
+  "shortcut_close_card": {
+    "message": "关闭卡片，保留草稿"
+  },
+  "shortcut_tools": {
+    "message": "切换工具：选择 / 框选 / 箭头 / 文字"
+  },
+  "shortcut_delete": {
+    "message": "删除选中的批注（Backspace 同效）"
+  },
+  "shortcut_cancel": {
+    "message": "取消选中"
+  },
+  "shortcut_commit_text": {
+    "message": "提交正在输入的文字"
+  },
+  "shortcut_focus": {
+    "message": "专注模式开 / 关"
+  },
+  "shortcut_zoom": {
+    "message": "适应窗口 ↔ 原始尺寸"
+  },
+  "shortcut_assignee": {
+    "message": "指派下拉：移动 / 选中 / 收起"
+  },
+  "shortcut_help": {
+    "message": "打开这张速查表"
+  },
+  "shortcut_foot": {
+    "message": "编辑器里随时按 ? 重新打开；Esc 先关这张表。"
+  },
+  "editor_help_title": {
+    "message": "键盘快捷键  ?"
   }
 }

@@ -24,6 +24,7 @@ import {
   type Settings,
 } from './capture.js';
 import { applyI18n, pickerShortcut, t } from './i18n.js';
+import { renderShortcutSheet } from './shortcuts.js';
 
 type Tool = 'select' | 'rect' | 'arrow' | 'text';
 
@@ -58,6 +59,10 @@ const nodes = {
   undo: el<HTMLButtonElement>('undo'),
   clear: el<HTMLButtonElement>('clear'),
   close: el<HTMLButtonElement>('close'),
+  help: el<HTMLElement>('help'),
+  helpBody: el<HTMLElement>('helpBody'),
+  helpClose: el<HTMLButtonElement>('helpClose'),
+  helpBtn: el<HTMLButtonElement>('helpBtn'),
 };
 
 const toolButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.tool-btn'));
@@ -71,6 +76,7 @@ let drawing = false;
 let draftStart = { x: 0, y: 0 };
 let textPos: { x: number; y: number } | null = null;
 let selected = -1;
+let helpOpen = false;
 let moving: { index: number; start: { x: number; y: number }; orig: Annotation } | null = null;
 let resizing:
   | {
@@ -639,6 +645,21 @@ document.addEventListener('keydown', (event) => {
   ) {
     return;
   }
+  // The sheet owns the keyboard while it is up: Esc closes it first (it must
+  // not fall through to "cancel selection"), and a stray tool key must not
+  // switch the tool behind the overlay.
+  if (helpOpen) {
+    if (event.key === 'Escape' || isHelpKey(event)) {
+      event.preventDefault();
+      setHelp(false);
+    }
+    return;
+  }
+  if (isHelpKey(event)) {
+    event.preventDefault();
+    setHelp(true);
+    return;
+  }
   if (event.key === 'Escape' && selected >= 0) {
     selected = -1;
     renderBoard();
@@ -817,12 +838,35 @@ chrome.storage.onChanged.addListener((changes, area) => {
   render(next ? ({ ...next, annotations: next.annotations ?? [] } as Capture) : null);
 });
 
+/**
+ * `?` arrives as `?` on a US layout, as `？` when an IME grabs the pair, and as
+ * `Process` on some IMEs — the physical Shift+/ fallback keeps the sheet
+ * reachable in all three cases.
+ */
+function isHelpKey(event: KeyboardEvent): boolean {
+  return event.key === '?' || event.key === '？' || (event.code === 'Slash' && event.shiftKey);
+}
+
+function setHelp(open: boolean): void {
+  helpOpen = open;
+  nodes.help.hidden = !open;
+  if (open) nodes.helpClose.focus();
+  else (document.activeElement as HTMLElement | null)?.blur();
+}
+
+nodes.helpClose.addEventListener('click', () => setHelp(false));
+nodes.helpBtn.addEventListener('click', () => setHelp(!helpOpen));
+nodes.help.addEventListener('click', (event) => {
+  if ((event.target as HTMLElement).hasAttribute('data-help-close')) setHelp(false);
+});
+
 async function init(): Promise<void> {
   applyI18n();
   // The empty state is the one place that teaches the shortcut, so it names the
   // binding that is live right now instead of the manifest suggestion.
   const shortcut = await pickerShortcut();
   nodes.empty.textContent = shortcut ? t('editor_empty', [shortcut]) : t('editor_empty_nokey');
+  renderShortcutSheet(nodes.helpBody, shortcut, { editor: true });
   syncToolActive();
   syncZoom();
   syncFocus();
