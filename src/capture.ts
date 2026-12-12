@@ -136,6 +136,18 @@ export function boardUrl(baseUrl: string): string {
   return `${base || DEFAULTS.zeusBaseUrl}/board`;
 }
 
+/**
+ * A stored capture is worth reopening only when it still carries the two things
+ * the editor paints from: the anchor (selector panel) and the page (url and
+ * viewport). A half-written or stale schema stays closed instead of opening a
+ * blank canvas behind a live "resume" menu entry.
+ */
+export function isResumableCapture(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false;
+  const capture = value as Partial<Capture>;
+  return Boolean(capture.anchor && capture.page);
+}
+
 export async function loadCapture(): Promise<Capture | null> {
   const stored = (await chrome.storage.local.get([CAPTURE_KEY])) as Record<string, unknown>;
   const found = (stored[CAPTURE_KEY] as Partial<Capture> | undefined) ?? null;
