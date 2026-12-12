@@ -26,3 +26,4 @@
 | 2026-12-12 | 批注可选中拖动：新增「选择」工具（默认，V），命中测试支持矩形内部 / 箭头线段 / 文字包围盒，选中显示蓝虚线框+四角把手，拖动整块平移，Delete 删除、Esc 取消选中；Playwright 实测 rect +40/+30、text +60/+40、arrow −50/+45 全部逐像素准确 | `2cf64ba` |
 | 2026-12-12 | 修文字工具输入框不跟点击点：`#textInput` 绝对定位在 `.board-wrap` 上，却只按 canvas 自身矩形算偏移，画布居中留白（示例 44×88px）没算进去；改为叠加 stage 偏移，Playwright 探针实测 delta 1px | `fa33210` |
 | 2026-12-13 | 页面内批注卡操作区重排：头部只留品牌与右上关闭 ✕，「编辑」入口并入底栏，与建卡 / 继续选取并排 | `56f7c2d` |
+| 2026-12-13 | 修 Esc 穿透：选取态与批注卡的 Esc 只 `preventDefault` 没停传播，页面自己的 Esc（关详情面板等）照常触发；改挂 `window` capture 并 `stopPropagation` + `stopImmediatePropagation`。Playwright 对照：旧版页面收到 1 次，新版 0 次 | `94a6a7f` |
