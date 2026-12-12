@@ -16,6 +16,7 @@
 | ND-05 | 编辑器画布缩放 | done | p3 | self | 「适应 / 原始尺寸」切换（键 0）+ 专注模式隐藏侧栏（键 F）均真机验证 | `src/editor.ts`、`src/editor.css` | 2026-12-12 |
 | ND-06 | 建卡成功后自动打开看板 | done | p3 | self | 新设置 `autoOpenBoard`（默认开，popup「连接设置」可关）；成功后 `chrome.tabs.create` 打开 `{zeusBaseUrl}/board`，打不开只在状态栏标红；真机建卡 `b-014` 后新标签落到 `/board`（本机 Chrome 未登录 model-hub，被 SSO 重定向到登录页），探针卡已清理 | `src/editor.ts`、`src/capture.ts`、`src/popup.ts` | 2026-12-12 |
 | ND-07 | 卡片正文不泄漏绝对仓库路径 | done | p1 | self | `buildDescription()` 只写 repo 展示名，并明确要求 agent 只修改 zeus 当前隔离 worktree；回归测试覆盖绝对 POSIX 路径与执行约束，`npm test` 29/29 | `src/capture.ts`、`tests/capture.test.js` | 2026-12-12 |
+| ND-08 | 交互重构：图标直达选取 + 页面内批注卡 | done | p1 | self | manifest 移除 `default_popup`，图标/Alt+Shift+N/右键菜单统一进 picker，popup 降级为 `options_ui` 设置页；选中后 shadow DOM 批注卡（备注/验收/指派/缩略图）直接建卡，支持「继续选取」连续标注与「编辑器微调」（文本 stage 回 capture）；Esc 分两层：picker 退出、卡片关闭并保留草稿；真机建卡 `b-025`（无截图兜底）、`b-027`（截图落盘 + 路径进正文）均成功，`npm test` 31/31 | `src/manifest.json`、`src/background.ts`、`src/content.ts`、`src/popup.*`、`src/capture.ts` | 2026-12-12 |
 <!-- /tier:todos -->
 
 ## 当前状态
@@ -39,8 +40,10 @@
 - 元素点选与高亮（content.ts）
 - 锚点抓取：selector 降级链、组件栈、源码位置、计算样式、视口/DPR/主题
 - MAIN-world React fiber 探针（`injected-main.js`）
-- 可见视口截图（`captureVisibleTab`），批注随 capture 持久化，可合成单张 PNG
-- 全屏批注编辑器（`editor.html`）：popup 只负责抓取与入口，批注在独立标签页做（框 / 箭头 / 文字 / 撤销 / 清空），画布约 1090px，专注模式 1460px，原始尺寸 2718px
+- 可见视口截图（`captureVisibleTab`）；网页截图失败不再丢 capture，卡片提示但仍可建卡
+- 交互入口：工具栏图标、`Alt+Shift+N`、右键菜单「用 nudge 批注此元素」统一进 picker；`default_popup` 已移除，popup 改为 `options_ui` 设置页
+- 页面内批注卡（`content.ts` shadow DOM）：备注 / 验收 / 指派 / 缩略图，直接 `nudge.file-card` 建卡；「继续选取」连续标注，「编辑器微调」先把文本 stage 回 capture 再开 editor；Esc 关闭保留草稿，重选同一元素自动回填
+- 全屏批注编辑器（`editor.html`）：像素级画布（框 / 箭头 / 文字 / 撤销 / 清空），画布约 1090px，专注模式 1460px，原始尺寸 2718px
 - 截图落盘（A 方案）：建卡前用 `chrome.downloads` 存到 `~/Downloads/nudge/<YYYYMMDD-HHmmss>-<slug>.png`，`downloads.search` 拿到绝对路径写进 description 的 `### 截图` 段；存图失败不阻塞建卡，状态栏标红「（截图未保存）」
 - 建卡请求（`POST /api/v1/board/tasks`，status 固定 `backlog`）；body 由 `capture.ts` 的 `buildCreateCardBody()` 生成，字段白名单有测试守护
 - 建卡成功后自动打开看板：`capture.ts` 的 `boardUrl()` 拼 `{zeusBaseUrl}/board`，editor 在 201 之后才开新标签；`autoOpenBoard` 默认开，popup 可关
@@ -56,6 +59,8 @@
 - 同一张 capture 重复建卡会重复下载同名图，Chrome 自动加 ` (1)`、` (2)` 后缀；路径始终指向真实落盘文件，agent 能读到，但磁盘会累积副本
 - 抓大容器（如 `#top`）时卡片标题取自元素文本，会变成整页文案的截断；应尽量点具体元素
 - 截图只覆盖可见视口，`captureVisibleTab` 不支持整页长图
+- 页面内卡的缩略图是整张视口缩略，只用于确认页面上下文；像素标注仍要进 editor
+- 由脚本直接 `executeScript` 注入（无 activeTab 授予）时 `captureVisibleTab` 会失败，卡片提示「截图未完成」，但 capture 仍会保存，建卡不受影响
 - 生产构建下组件栈/源码位置被 minify 退化（`z ← p ← ae ← d`），对 agent 无实用价值
 - 契约漂移检查只在本地 zeus 仓可读时执行（`ZEUS_REPO` 或同级 `../zeus`），GitHub CI 上自动跳过，因此 CI 抓不到 zeus 侧字段变化
 
