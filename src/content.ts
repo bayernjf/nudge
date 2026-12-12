@@ -333,10 +333,14 @@ export function start(): void {
   }
 
   async function onClick(event: MouseEvent): Promise<void> {
-    event.preventDefault();
-    event.stopPropagation();
     const target = event.target as Element | null;
     if (!target || finished) return;
+    // Chrome of our own overlay (the exit dot) is not a pick target: let the
+    // click reach its own handler instead of swallowing it here.
+    if (target.closest('#__nudge_root')) return;
+
+    event.preventDefault();
+    event.stopPropagation();
 
     // Stop picking and hide the whole overlay before captureVisibleTab.
     // `display:none`, not `visibility:hidden`: every child resets itself with
