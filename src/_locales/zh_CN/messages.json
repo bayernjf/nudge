@@ -12,10 +12,10 @@
     "message": "在当前标签页开始选取元素"
   },
   "menu_pick": {
-    "message": "用 nudge 批注此元素"
+    "message": "用 nudge 标注此元素"
   },
   "menu_editor": {
-    "message": "打开 nudge 批注编辑器"
+    "message": "打开 nudge 标注编辑器"
   },
   "menu_settings": {
     "message": "nudge 设置…"
@@ -30,7 +30,7 @@
     "message": "点击元素选中 · Esc 退出 · $1 随时开始"
   },
   "card_aria": {
-    "message": "nudge 批注"
+    "message": "nudge 标注"
   },
   "card_close": {
     "message": "关闭"
@@ -45,7 +45,7 @@
     "message": "哪里不对、希望改成什么样"
   },
   "card_accept": {
-    "message": "验收"
+    "message": "验收标准"
   },
   "card_accept_ph": {
     "message": "怎么算完成（选填）"
@@ -120,13 +120,13 @@
     "message": "捕获失败"
   },
   "editor_title": {
-    "message": "nudge · 批注"
+    "message": "nudge · 标注"
   },
   "editor_tagline": {
-    "message": "批注编辑器"
+    "message": "标注编辑器"
   },
   "editor_toolbar_aria": {
-    "message": "批注工具"
+    "message": "标注工具"
   },
   "tool_rect": {
     "message": "框选"
@@ -150,7 +150,7 @@
     "message": "点选拖动 · 拖拽绘制 · 文字工具点一下再输入 · Delete 删除"
   },
   "editor_hint_focus": {
-    "message": "专注模式 · F 退出后可填写批注"
+    "message": "专注模式 · F 退出后可填写备注"
   },
   "editor_undo": {
     "message": "撤销"
@@ -162,7 +162,7 @@
     "message": "清空"
   },
   "editor_clear_title": {
-    "message": "清空全部批注"
+    "message": "清空全部标注"
   },
   "editor_zoom_fit": {
     "message": "适应"
@@ -201,16 +201,10 @@
     "message": "页面"
   },
   "editor_field_note": {
-    "message": "批注"
-  },
-  "editor_note_ph": {
-    "message": "这个按钮和输入框贴在一起了，视觉上应该有明显分组"
+    "message": "备注"
   },
   "editor_field_acceptance": {
     "message": "验收标准"
-  },
-  "editor_acceptance_ph": {
-    "message": "两者之间应该看得出层级分隔"
   },
   "editor_field_assignee": {
     "message": "指派"
@@ -255,22 +249,22 @@
     "message": "nudge 设置"
   },
   "popup_tagline": {
-    "message": "选中元素 · 页面内批注 · 建卡"
+    "message": "选中元素 · 页面内标注 · 建卡"
   },
   "popup_howto_title": {
     "message": "怎么开始"
   },
   "popup_howto": {
-    "message": "点工具栏的 nudge 图标，或按 $1，然后点页面上的元素。选中后会直接在页面里弹出批注卡，不用再回到这里。"
+    "message": "点工具栏的 nudge 图标，或按 $1，然后点页面上的元素。选中后会直接在页面里弹出标注卡，不用再回到这里。"
   },
   "popup_howto_nokey": {
-    "message": "点工具栏的 nudge 图标，然后点页面上的元素。选中后会直接在页面里弹出批注卡，不用再回到这里。"
+    "message": "点工具栏的 nudge 图标，然后点页面上的元素。选中后会直接在页面里弹出标注卡，不用再回到这里。"
   },
   "popup_last_capture": {
     "message": "最近一次捕获"
   },
   "popup_open_editor": {
-    "message": "打开批注编辑器"
+    "message": "打开标注编辑器"
   },
   "popup_thumb_alt": {
     "message": "最近一次截图"
@@ -303,7 +297,7 @@
     "message": "建卡成功后自动打开看板"
   },
   "popup_auto_editor": {
-    "message": "选中后直接打开批注编辑器（跳过页面内批注卡）"
+    "message": "选中后直接打开标注编辑器（跳过页面内标注卡）"
   },
   "popup_save": {
     "message": "保存"
@@ -342,10 +336,10 @@
     "message": "选取中"
   },
   "shortcut_scope_card": {
-    "message": "批注卡"
+    "message": "标注卡"
   },
   "shortcut_scope_editor": {
-    "message": "批注编辑器"
+    "message": "标注编辑器"
   },
   "shortcut_unbound": {
     "message": "未绑定"
@@ -366,7 +360,7 @@
     "message": "切换工具：选择 / 框选 / 箭头 / 文字"
   },
   "shortcut_delete": {
-    "message": "删除选中的批注（Backspace 同效）"
+    "message": "删除选中的标注（Backspace 同效）"
   },
   "shortcut_cancel": {
     "message": "取消选中"

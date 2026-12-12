@@ -203,14 +203,8 @@
   "editor_field_note": {
     "message": "Note"
   },
-  "editor_note_ph": {
-    "message": "This button and the input next to it touch each other; they need a visible group"
-  },
   "editor_field_acceptance": {
     "message": "Acceptance"
-  },
-  "editor_acceptance_ph": {
-    "message": "The two should read as separate levels"
   },
   "editor_field_assignee": {
     "message": "Assignee"
