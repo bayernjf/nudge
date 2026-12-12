@@ -1,0 +1,341 @@
+{
+  "ext_name": {
+    "message": "nudge"
+  },
+  "ext_desc": {
+    "message": "Pick an element, annotate it, and file a zeus board card with the code-level anchor attached."
+  },
+  "action_title": {
+    "message": "Click to start picking"
+  },
+  "command_start_picker": {
+    "message": "Start the element picker on the active tab"
+  },
+  "menu_pick": {
+    "message": "Annotate this element with nudge"
+  },
+  "menu_editor": {
+    "message": "Open the nudge annotate editor"
+  },
+  "menu_settings": {
+    "message": "nudge settings…"
+  },
+  "picker_exit_title": {
+    "message": "Exit picking (Esc)"
+  },
+  "picker_toast": {
+    "message": "Click an element to pick · Esc to exit"
+  },
+  "picker_toast_key": {
+    "message": "Click an element to pick · Esc to exit · $1 to start any time"
+  },
+  "card_aria": {
+    "message": "nudge annotation"
+  },
+  "card_close": {
+    "message": "Close"
+  },
+  "card_shot_alt": {
+    "message": "Screenshot of the element"
+  },
+  "card_note": {
+    "message": "Note"
+  },
+  "card_note_ph": {
+    "message": "What is wrong, what should it look like"
+  },
+  "card_accept": {
+    "message": "Acceptance"
+  },
+  "card_accept_ph": {
+    "message": "How do we know it is done (optional)"
+  },
+  "card_assignee": {
+    "message": "Assignee"
+  },
+  "card_unassigned": {
+    "message": "Unassigned"
+  },
+  "card_search_ph": {
+    "message": "Search name or role"
+  },
+  "card_no_match": {
+    "message": "No matching name or role"
+  },
+  "card_no_assignees": {
+    "message": "Nothing to assign yet"
+  },
+  "card_file": {
+    "message": "File"
+  },
+  "card_file_again": {
+    "message": "File another"
+  },
+  "card_annotate": {
+    "message": "Annotate"
+  },
+  "card_annotate_title": {
+    "message": "Open the editor to draw boxes, arrows and text"
+  },
+  "card_again": {
+    "message": "Reselect"
+  },
+  "card_kbd_hint": {
+    "message": "⌘/Ctrl + Enter to file · Esc to close"
+  },
+  "card_pick_first": {
+    "message": "Write a note first so the agent knows what to change"
+  },
+  "card_filing": {
+    "message": "Filing…"
+  },
+  "card_created": {
+    "message": "Created $1"
+  },
+  "card_created_shot": {
+    "message": "Created $1 · screenshot saved to Downloads/nudge"
+  },
+  "card_failed": {
+    "message": "Could not create the card"
+  },
+  "card_shot_failed": {
+    "message": "Screenshot failed: $1"
+  },
+  "card_draft_restored": {
+    "message": "Restored your unsent draft"
+  },
+  "card_count": {
+    "message": "$1 available · click to search"
+  },
+  "card_none": {
+    "message": "No assignees yet, filing still works"
+  },
+  "card_assignee_error": {
+    "message": "Assignee list unavailable, filing still works"
+  },
+  "card_assignee_loading": {
+    "message": "Loading assignees…"
+  },
+  "card_capture_failed": {
+    "message": "Capture failed"
+  },
+  "editor_title": {
+    "message": "nudge · annotate"
+  },
+  "editor_tagline": {
+    "message": "Annotate editor"
+  },
+  "editor_toolbar_aria": {
+    "message": "Annotation tools"
+  },
+  "tool_select": {
+    "message": "Select"
+  },
+  "tool_select_title": {
+    "message": "Select and drag  V"
+  },
+  "tool_rect": {
+    "message": "Box"
+  },
+  "tool_rect_title": {
+    "message": "Rectangle  R"
+  },
+  "tool_arrow": {
+    "message": "Arrow"
+  },
+  "tool_arrow_title": {
+    "message": "Arrow  A"
+  },
+  "tool_text": {
+    "message": "Text"
+  },
+  "tool_text_title": {
+    "message": "Text  T"
+  },
+  "editor_hint": {
+    "message": "Drag to select or draw · with Text, click once then type · Delete removes"
+  },
+  "editor_hint_focus": {
+    "message": "Focus mode · press F to exit and edit the fields"
+  },
+  "editor_undo": {
+    "message": "Undo"
+  },
+  "editor_undo_title": {
+    "message": "Undo the last annotation"
+  },
+  "editor_clear": {
+    "message": "Clear"
+  },
+  "editor_clear_title": {
+    "message": "Remove all annotations"
+  },
+  "editor_zoom_fit": {
+    "message": "Fit"
+  },
+  "editor_zoom_real": {
+    "message": "Actual size"
+  },
+  "editor_zoom_title": {
+    "message": "Toggle fit / actual size  0"
+  },
+  "editor_focus": {
+    "message": "Focus"
+  },
+  "editor_focus_exit": {
+    "message": "Exit focus"
+  },
+  "editor_focus_title": {
+    "message": "Hide the side panel and fill the window   F"
+  },
+  "editor_empty": {
+    "message": "No screenshot yet. Pick an element with the nudge toolbar icon ($1), then come back."
+  },
+  "editor_empty_nokey": {
+    "message": "No screenshot yet. Pick an element with the nudge toolbar icon, then come back."
+  },
+  "label_selector": {
+    "message": "Element"
+  },
+  "label_component": {
+    "message": "Component"
+  },
+  "label_source": {
+    "message": "Source"
+  },
+  "label_page": {
+    "message": "Page"
+  },
+  "editor_field_note": {
+    "message": "Note"
+  },
+  "editor_note_ph": {
+    "message": "This button and the input next to it touch each other; they need a visible group"
+  },
+  "editor_field_acceptance": {
+    "message": "Acceptance"
+  },
+  "editor_acceptance_ph": {
+    "message": "The two should read as separate levels"
+  },
+  "editor_field_assignee": {
+    "message": "Assignee"
+  },
+  "editor_assignee_loading": {
+    "message": "Loading…"
+  },
+  "editor_unassigned": {
+    "message": "Unassigned"
+  },
+  "editor_file": {
+    "message": "Create card"
+  },
+  "editor_saving": {
+    "message": "Saving screenshot…"
+  },
+  "editor_submitting": {
+    "message": "Submitting…"
+  },
+  "editor_created": {
+    "message": "Created $1"
+  },
+  "editor_created_noshot": {
+    "message": "Created $1 (screenshot not saved)"
+  },
+  "editor_board_failed": {
+    "message": "$1, board not opened: $2"
+  },
+  "editor_failed": {
+    "message": "Could not create the card"
+  },
+  "editor_participants_failed": {
+    "message": "Could not load participants"
+  },
+  "editor_no_participants": {
+    "message": "No assignable role in zeus yet"
+  },
+  "editor_count": {
+    "message": "$1 available"
+  },
+  "popup_title": {
+    "message": "nudge settings"
+  },
+  "popup_tagline": {
+    "message": "Pick · annotate in page · file"
+  },
+  "popup_howto_title": {
+    "message": "How to start"
+  },
+  "popup_howto": {
+    "message": "Click the nudge toolbar icon, or press $1, then click an element on the page. The note card appears right there — no need to come back here."
+  },
+  "popup_howto_nokey": {
+    "message": "Click the nudge toolbar icon, then click an element on the page. The note card appears right there — no need to come back here."
+  },
+  "popup_last_capture": {
+    "message": "Last capture"
+  },
+  "popup_open_editor": {
+    "message": "Open the annotate editor"
+  },
+  "popup_thumb_alt": {
+    "message": "Last screenshot"
+  },
+  "popup_annotated": {
+    "message": "$1 annotations · use the button above to keep editing"
+  },
+  "popup_no_annotation": {
+    "message": "No annotations yet"
+  },
+  "popup_capture_detail": {
+    "message": "Capture detail"
+  },
+  "popup_empty": {
+    "message": "Nothing captured yet. Start from the toolbar icon."
+  },
+  "popup_connection": {
+    "message": "Connection"
+  },
+  "popup_zeus_url": {
+    "message": "zeus URL"
+  },
+  "popup_zeus_token": {
+    "message": "zeus token"
+  },
+  "popup_default_repo": {
+    "message": "Default repo"
+  },
+  "popup_auto_board": {
+    "message": "Open the board after a card is filed"
+  },
+  "popup_auto_editor": {
+    "message": "Open the annotate editor right after picking (skip the in-page card)"
+  },
+  "popup_save": {
+    "message": "Save"
+  },
+  "popup_saved": {
+    "message": "Settings saved"
+  },
+  "err_no_tab": {
+    "message": "No tab to inject into"
+  },
+  "err_page": {
+    "message": "nudge cannot run on this page: $1"
+  },
+  "err_no_token": {
+    "message": "No zeus token yet — fill it in the extension settings"
+  },
+  "err_unreachable": {
+    "message": "Cannot reach zeus: $1"
+  },
+  "err_http": {
+    "message": "zeus returned $1: $2"
+  },
+  "err_no_capture": {
+    "message": "Nothing captured yet — pick an element first"
+  },
+  "err_shot": {
+    "message": "Screenshot failed: $1"
+  }
+}

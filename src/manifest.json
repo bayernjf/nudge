@@ -1,7 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "nudge",
-  "description": "Pick an element, annotate it, and file a zeus board card with the code-level anchor attached.",
+  "default_locale": "en",
+  "name": "__MSG_ext_name__",
+  "description": "__MSG_ext_desc__",
   "version": "0.2.0",
   "permissions": ["activeTab", "scripting", "storage", "downloads", "contextMenus"],
   "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
@@ -10,7 +11,7 @@
     "type": "module"
   },
   "action": {
-    "default_title": "nudge · 点击进入选取（Alt+Shift+N）"
+    "default_title": "nudge · __MSG_action_title__"
   },
   "options_ui": {
     "page": "popup.html",
@@ -25,7 +26,7 @@
   "commands": {
     "start-picker": {
       "suggested_key": { "default": "Alt+Shift+N", "mac": "Alt+Shift+N" },
-      "description": "Start the element picker on the active tab"
+      "description": "__MSG_command_start_picker__"
     }
   }
 }

@@ -1,81 +1,80 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-i18n-title="popup_title">
   <head>
     <meta charset="utf-8" />
-    <title>nudge 设置</title>
+    <title>nudge settings</title>
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
     <main class="shell">
       <header>
         <strong>nudge</strong>
-        <span class="tagline">选中元素 · 页面内批注 · 建卡</span>
+        <span class="tagline" data-i18n="popup_tagline">Pick · annotate in page · file</span>
       </header>
 
       <section class="howto">
-        <div class="howto-title">怎么开始</div>
-        <p>
-          点工具栏的 nudge 图标，或按 <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd>，然后点页面上的元素。
-          选中后会直接在页面里弹出批注卡，不用再回到这里。
+        <div class="howto-title" data-i18n="popup_howto_title">How to start</div>
+        <p id="howto" data-i18n="popup_howto_nokey">
+          Click the nudge toolbar icon, then click an element on the page. The note card appears right there — no need to come back here.
         </p>
       </section>
 
       <section id="shotRow" hidden>
-        <div class="section-title">最近一次捕获</div>
-        <button id="openEditor" type="button" class="primary wide">打开批注编辑器</button>
+        <div class="section-title" data-i18n="popup_last_capture">Last capture</div>
+        <button id="openEditor" type="button" class="primary wide" data-i18n="popup_open_editor">Open the annotate editor</button>
         <div class="thumb-wrap">
-          <img id="thumb" alt="最近一次截图" />
+          <img id="thumb" data-i18n-alt="popup_thumb_alt" alt="Last screenshot" />
         </div>
         <p id="shotMeta" class="shot-meta"></p>
       </section>
 
       <section id="capture" hidden>
-        <div class="section-title">捕获详情</div>
+        <div class="section-title" data-i18n="popup_capture_detail">Capture detail</div>
         <div class="row">
-          <span class="label">元素</span>
+          <span class="label" data-i18n="label_selector">Element</span>
           <code id="selector"></code>
         </div>
         <div class="row" id="componentRow" hidden>
-          <span class="label">组件</span>
+          <span class="label" data-i18n="label_component">Component</span>
           <code id="component"></code>
         </div>
         <div class="row" id="sourceRow" hidden>
-          <span class="label">源码</span>
+          <span class="label" data-i18n="label_source">Source</span>
           <code id="source"></code>
         </div>
         <div class="row">
-          <span class="label">页面</span>
+          <span class="label" data-i18n="label_page">Page</span>
           <code id="page"></code>
         </div>
       </section>
 
-      <p id="empty" class="empty">还没有捕获。点工具栏图标开始。</p>
+      <p id="empty" class="empty" data-i18n="popup_empty">Nothing captured yet. Start from the toolbar icon.</p>
 
       <p id="status" class="status" role="status"></p>
 
       <details class="settings" open>
-        <summary>连接设置</summary>
+        <summary data-i18n="popup_connection">Connection</summary>
         <label class="field">
-          <span>zeus 地址</span>
+          <span data-i18n="popup_zeus_url">zeus URL</span>
           <input id="zeusBaseUrl" type="text" placeholder="http://127.0.0.1:8787" />
         </label>
         <label class="field">
-          <span>zeus token</span>
+          <span data-i18n="popup_zeus_token">zeus token</span>
           <input id="zeusToken" type="password" placeholder="board write scope" />
         </label>
         <label class="field">
-          <span>默认 repo</span>
+          <span data-i18n="popup_default_repo">Default repo</span>
           <input id="defaultRepo" type="text" placeholder="zeus" />
         </label>
         <label class="field check">
           <input id="autoOpenBoard" type="checkbox" />
-          <span>建卡成功后自动打开看板</span>
+          <span data-i18n="popup_auto_board">Open the board after a card is filed</span>
         </label>
         <label class="field check">
           <input id="autoOpenEditor" type="checkbox" />
-          <span>选中后直接打开批注编辑器（跳过页面内批注卡）</span>
+          <span data-i18n="popup_auto_editor">Open the annotate editor right after picking (skip the in-page card)</span>
         </label>
-        <button id="saveSettings" type="button">保存</button>
+        <button id="saveSettings" type="button" data-i18n="popup_save">Save</button>
       </details>
     </main>
 
