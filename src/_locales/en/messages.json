@@ -12,13 +12,13 @@
     "message": "Start the element picker on the active tab"
   },
   "menu_pick": {
-    "message": "Annotate this element with nudge"
+    "message": "Pick an element on this page"
   },
   "menu_editor": {
-    "message": "Open the nudge annotate editor"
+    "message": "Resume last annotation"
   },
   "menu_settings": {
-    "message": "nudge settings…"
+    "message": "Settings…"
   },
   "picker_exit_title": {
     "message": "Exit picking (Esc)"
