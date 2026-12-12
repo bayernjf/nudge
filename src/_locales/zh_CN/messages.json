@@ -39,7 +39,7 @@
     "message": "元素所在页面截图"
   },
   "card_note": {
-    "message": "备注"
+    "message": "描述"
   },
   "card_note_ph": {
     "message": "哪里不对、希望改成什么样"
@@ -84,7 +84,7 @@
     "message": "⌘/Ctrl + Enter 建卡 · Esc 关闭"
   },
   "card_pick_first": {
-    "message": "先写一句备注，agent 才知道要改什么"
+    "message": "先写一句描述，agent 才知道要改什么"
   },
   "card_filing": {
     "message": "建卡中…"
@@ -150,7 +150,7 @@
     "message": "点选拖动 · 拖拽绘制 · 文字工具点一下再输入 · Delete 删除"
   },
   "editor_hint_focus": {
-    "message": "专注模式 · F 退出后可填写备注"
+    "message": "专注模式 · F 退出后可填写描述"
   },
   "editor_undo": {
     "message": "撤销"
@@ -201,7 +201,7 @@
     "message": "页面"
   },
   "editor_field_note": {
-    "message": "备注"
+    "message": "描述"
   },
   "editor_field_acceptance": {
     "message": "验收标准"

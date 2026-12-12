@@ -39,7 +39,7 @@
     "message": "Screenshot of the element"
   },
   "card_note": {
-    "message": "Note"
+    "message": "Description"
   },
   "card_note_ph": {
     "message": "What is wrong, what should it look like"
@@ -84,7 +84,7 @@
     "message": "⌘/Ctrl + Enter to file · Esc to close"
   },
   "card_pick_first": {
-    "message": "Write a note first so the agent knows what to change"
+    "message": "Write a description first so the agent knows what to change"
   },
   "card_filing": {
     "message": "Filing…"
@@ -201,7 +201,7 @@
     "message": "Page"
   },
   "editor_field_note": {
-    "message": "Note"
+    "message": "Description"
   },
   "editor_field_acceptance": {
     "message": "Acceptance"
