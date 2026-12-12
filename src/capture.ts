@@ -230,6 +230,8 @@ export interface DescriptionLabels {
   viewport: string;
   repo: string;
   constraint: string;
+  /** How the run hands its work back: zeus merges the worktree commit on approval. */
+  commit: string;
   screenshot: string;
   readOnly: string;
   component: string;
@@ -252,6 +254,7 @@ export const DESCRIPTION_LABELS_ZH: DescriptionLabels = {
   viewport: '视口',
   repo: '仓库',
   constraint: '只修改 zeus 当前隔离 worktree；不要 cd 到本文出现的任何宿主路径。',
+  commit: '改完在工作区内 git add -A && git commit；不要 push、不要切分支，zeus 审核通过后会把这次 commit 合回目标分支。',
   screenshot: '截图',
   readOnly: '只读',
   component: '组件',
@@ -273,6 +276,8 @@ export const DESCRIPTION_LABELS_EN: DescriptionLabels = {
   repo: 'Repo',
   constraint:
     'Change only the current isolated zeus worktree; never cd into any host path quoted here.',
+  commit:
+    'Commit your work inside the workspace (git add -A && git commit); do not push or switch branches — zeus merges that commit into the target branch once the run is reviewed.',
   screenshot: 'Screenshot',
   readOnly: 'read-only',
   component: 'Components',
@@ -339,7 +344,7 @@ export function buildDescription(
   }
   if (reference.length > 0) lines.push('', `## ${labels.reference}`, ...reference);
 
-  lines.push('', `## ${labels.scope}`, `- ${labels.constraint}`);
+  lines.push('', `## ${labels.scope}`, `- ${labels.constraint}`, `- ${labels.commit}`);
 
   return lines.join('\n');
 }
