@@ -285,6 +285,12 @@ export function mountAssigneeCombo<T extends ComboParticipant = ComboParticipant
   // would otherwise float away from its trigger.
   const onPointerDown = (event: Event): void => {
     if (menu.hidden) return;
+    // The card lives in a shadow root, so a document listener sees the host
+    // element as the target instead of the row. composedPath keeps the real
+    // path, otherwise the menu closed on its own pointerdown and the following
+    // click never reached the row.
+    const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+    if (path.includes(host)) return;
     const target = event.target as Node | null;
     if (target && host.contains(target)) return;
     close();
