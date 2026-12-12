@@ -21,6 +21,11 @@ export async function pickerShortcut(): Promise<string> {
   }
 }
 
+/** `⌘` on macOS, `Ctrl` elsewhere — the editor accepts either meta or ctrl. */
+export function modKey(): string {
+  return /mac/i.test(navigator.platform) ? '⌘' : 'Ctrl';
+}
+
 type TextMode = 'title' | 'placeholder' | 'aria-label' | 'alt';
 
 /**

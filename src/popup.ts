@@ -17,6 +17,7 @@ import {
   type Settings,
 } from './capture.js';
 import { applyI18n, pickerShortcut, t } from './i18n.js';
+import { renderShortcutSheet } from './shortcuts.js';
 
 function el<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
@@ -38,6 +39,7 @@ const nodes = {
   source: el<HTMLElement>('source'),
   page: el<HTMLElement>('page'),
   howto: el<HTMLElement>('howto'),
+  shortcutSheet: el<HTMLElement>('shortcutSheet'),
   status: el<HTMLElement>('status'),
   zeusBaseUrl: el<HTMLInputElement>('zeusBaseUrl'),
   zeusToken: el<HTMLInputElement>('zeusToken'),
@@ -140,7 +142,9 @@ function renderHowto(shortcut: string): void {
 async function init(): Promise<void> {
   applyI18n();
   await load();
-  renderHowto(await pickerShortcut());
+  const shortcut = await pickerShortcut();
+  renderHowto(shortcut);
+  renderShortcutSheet(nodes.shortcutSheet, shortcut);
 }
 
 void init();

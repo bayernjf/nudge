@@ -337,5 +337,65 @@
   },
   "err_shot": {
     "message": "Screenshot failed: $1"
+  },
+  "shortcut_title": {
+    "message": "Keyboard shortcuts"
+  },
+  "shortcut_scope_global": {
+    "message": "Anywhere"
+  },
+  "shortcut_scope_picker": {
+    "message": "While picking"
+  },
+  "shortcut_scope_card": {
+    "message": "Note card"
+  },
+  "shortcut_scope_editor": {
+    "message": "Annotate editor"
+  },
+  "shortcut_unbound": {
+    "message": "not bound"
+  },
+  "shortcut_start": {
+    "message": "Start picking an element"
+  },
+  "shortcut_exit": {
+    "message": "Leave picking"
+  },
+  "shortcut_file": {
+    "message": "Create the card right away"
+  },
+  "shortcut_close_card": {
+    "message": "Close the card, keep the draft"
+  },
+  "shortcut_tools": {
+    "message": "Switch tool: select / box / arrow / text"
+  },
+  "shortcut_delete": {
+    "message": "Delete the selected annotation (Backspace works too)"
+  },
+  "shortcut_cancel": {
+    "message": "Cancel the selection"
+  },
+  "shortcut_commit_text": {
+    "message": "Commit the text being typed"
+  },
+  "shortcut_focus": {
+    "message": "Toggle focus mode"
+  },
+  "shortcut_zoom": {
+    "message": "Toggle fit ↔ actual size"
+  },
+  "shortcut_assignee": {
+    "message": "Assignee list: move / pick / collapse"
+  },
+  "shortcut_help": {
+    "message": "Open this sheet"
+  },
+  "shortcut_foot": {
+    "message": "Press ? any time in the editor to reopen this sheet. Esc closes it first."
+  },
+  "editor_help_title": {
+    "message": "Keyboard shortcuts  ?"
   }
 }
