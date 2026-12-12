@@ -128,12 +128,6 @@
   "editor_toolbar_aria": {
     "message": "Annotation tools"
   },
-  "tool_select": {
-    "message": "Select"
-  },
-  "tool_select_title": {
-    "message": "Select and drag  V"
-  },
   "tool_rect": {
     "message": "Box"
   },
