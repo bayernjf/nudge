@@ -19,3 +19,4 @@
 | 2026-12-12 | 建卡请求契约测试：字段白名单、backlog/assignee 形状、与 zeus 契约的漂移比对（ND-04） | `416305b` |
 | 2026-12-12 | 建卡成功后自动打开看板（ND-06）：`boardUrl()` + `autoOpenBoard` 设置，popup 加开关 | `c8e95ae` |
 | 2026-12-12 | 卡片正文只保留 repo 展示名并强制隔离 worktree，修复绝对路径诱导绕过 worktree（ND-07） | `6637dd0` |
+| 2026-12-12 | 文档同步：README 更新入口与页面内批注主线，AGENTS 改写硬约束 7（批注分层），handoff 登记 ND-08 | `28a3bbd` |
