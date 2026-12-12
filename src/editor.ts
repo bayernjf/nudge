@@ -377,7 +377,11 @@ async function persist(): Promise<void> {
   if (!current) return;
   current.note = nodes.note.value;
   current.acceptance = nodes.acceptance.value;
-  await saveCapture(current);
+  try {
+    await saveCapture(current);
+  } catch {
+    // Autosave is best-effort; the close path reports a failed write.
+  }
   // The assignee lives in the combobox, not on `current`; keep it in the draft.
   await persistDraft(false);
 }
@@ -714,7 +718,13 @@ nodes.clear.addEventListener('click', () => {
 
 nodes.close.addEventListener('click', () => {
   void (async () => {
-    await persistDraft(true);
+    const saved = await persistDraft(true);
+    if (!saved) {
+      // Keep the tab: the draft lives in these fields and closing would drop
+      // it for good, while storage still holds the older copy.
+      setStatus(t('editor_save_failed'), 'err');
+      return;
+    }
     await syncSourcePage();
     window.close();
   })();
@@ -865,9 +875,9 @@ async function saveShotLocally(dataUrl: string, capture: Capture): Promise<strin
  * the page to bring its card back, so the draft has to survive the close; the
  * raw screenshot stays clean and the annotated render rides in `preview`.
  */
-async function persistDraft(includePreview: boolean): Promise<void> {
+async function persistDraft(includePreview: boolean): Promise<boolean> {
   const capture = current;
-  if (!capture) return;
+  if (!capture) return false;
   const next: Capture = {
     ...capture,
     note: nodes.note.value,
@@ -881,8 +891,11 @@ async function persistDraft(includePreview: boolean): Promise<void> {
   }
   try {
     await chrome.storage.local.set({ 'nudge.lastCapture': next });
+    return true;
   } catch {
-    // Losing the draft only costs the reopen; never block closing.
+    // Never report success here: the caller would then push the stale copy
+    // from storage back onto the card and silently undo the edit.
+    return false;
   }
 }
 
