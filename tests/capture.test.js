@@ -84,6 +84,15 @@ test('buildDescription tells agents to stay in the zeus worktree', () => {
   assert.match(body, /不要 cd 到本文出现的任何宿主路径/);
 });
 
+test('buildDescription asks the agent to commit so the reviewed run can merge back', () => {
+  const zh = buildDescription(fakeCapture(), '', 'zeus');
+  assert.match(zh, /git add -A && git commit/);
+  assert.match(zh, /不要 push/);
+  const en = buildDescription(fakeCapture(), '', 'zeus', null, DESCRIPTION_LABELS_EN);
+  assert.match(en, /git add -A && git commit/);
+  assert.match(en, /do not push/);
+});
+
 test('boardUrl appends /board and trims trailing slashes', () => {
   assert.equal(boardUrl('http://127.0.0.1:8790'), 'http://127.0.0.1:8790/board');
   assert.equal(boardUrl('http://127.0.0.1:8790///'), 'http://127.0.0.1:8790/board');
