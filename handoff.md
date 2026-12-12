@@ -26,6 +26,8 @@
 | ND-15 | 指派可搜索 | done | p2 | self | `.assignee-menu` 浮层（fixed）+ 搜索框 + 键盘导航；Esc 先收下拉再关卡；真机验证通过 | `src/content.ts` | 2026-12-13 |
 | ND-16 | 二字标签严格等宽 | done | p3 | self | 曾用 `.spread`（`inline-flex` + `space-between` + `width:4em`）把两字撑到四字宽；ND-17 三键同为两字后该方案整体移除 | `src/content.ts` | 2026-12-13 |
 | ND-17 | 底栏三键统一两字 | done | p2 | self | 「继续选取」更名「重选」，三键均为两字，墨宽天然一致；删除 `.spread` 与 `4em` 盒子；Playwright 实测按钮 103.09/103.10/103.09、墨宽 23.64×3、左右留白 39.72/39.73 | `src/content.ts` | 2026-12-13 |
+| ND-18 | i18n：中英双语 | done | p1 | self | `default_locale: en` + `_locales/{en,zh_CN}` 113 键；manifest 文案走 `__MSG_*`，静态页用 `data-i18n*` + `applyI18n()`，`content.ts` 内联同名 `t()`（注入脚本不能 import）；真机中文、去 zh_CN 的英文副本双向验证 | `src/_locales/*`、`src/i18n.ts`、`src/{content,background,popup,editor}.ts`、`src/{popup,editor}.html` | 2026-12-13 |
+| ND-19 | 快捷键读真实绑定 | done | p1 | self | 三处硬编码 `Alt+Shift+N` 改为 `chrome.commands.getAll()` 驱动；mac 真机显示 `nudge · 点击进入选取 (⌥⇧N)`；未绑定时整句省略；manifest 默认标题不含按键，SW 重启回落也不撒谎 | `src/background.ts`、`src/i18n.ts`、`src/content.ts`、`src/manifest.json` | 2026-12-13 |
 <!-- /tier:todos -->
 
 ## 当前状态
@@ -114,8 +116,8 @@ ND-01 已于 2026-12-12 联调完成；以下为当时的前置核实结论，�
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-13 | 全量 i18n + 快捷键修正：`_locales/en|zh_CN` 113 键、manifest `__MSG_*`、页面 `data-i18n`、`content.ts` 内联 `t()`；工具栏/首次提示/编辑器空态/设置页改读 `chrome.commands.getAll()`，真机标题显示 `nudge · 点击进入选取 (⌥⇧N)` | `e9f5c83` |
 | 2026-12-13 | 底栏第三键「继续选取」更名「重选」：三键同为两字后宽度天然一致，删除上一版 `.spread` / `width:4em` 撑开方案；Playwright 实测三键按钮 103.09/103.10/103.09、墨宽均 23.64 | `5ad5dcb` |
-| 2026-12-13 | 批注卡底栏二字标签改为严格等宽：`建卡` `标注` 换成 `.spread`（`inline-flex` + `justify-content:space-between` + `width:4em`），两字占满四字宽；Playwright 实测三键按钮 103.09/103.10/103.09、标签墨宽 47.28/47.28/47.28，视觉与真机截图一致 | `0a1d0d8` |
 | 2026-12-13 | 批注卡底栏二字标签字距撑开：`建卡` `标注` 加 `.short` 类（`letter-spacing:.9em` + 等量 `text-indent`），与四字标签视觉等宽 | `e0b2ada` |
 | 2026-12-13 | 编辑器顶栏收敛：「关闭」文字按钮改为右上 ✕ 图标（30×30），「撤销」「清空」下移到工具条右端，与「适应」「专注」用 1px 分隔线分组 | `6bd2b7f` |
 | 2026-12-13 | 选取器退出 ✕ 移到右上角；页面内批注卡的「编辑器」入口先移进卡片头部（紧跟关闭），底栏只留建卡 / 继续选取（本轮再改为并入底栏） | `6885811` |
