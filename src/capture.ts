@@ -37,6 +37,11 @@ export interface Settings {
   defaultRepo: string;
   /** Open the zeus board in a new tab once a card has been filed. */
   autoOpenBoard: boolean;
+  /**
+   * Skip the in-page card and open the full editor right after the pick.
+   * Default false: the in-page card is the fast path, the editor is opt-in.
+   */
+  autoOpenEditor: boolean;
 }
 
 /** Mirror of zeus `ParticipantType` (zeus/src/board/model.ts). */
@@ -115,6 +120,7 @@ export const DEFAULTS: Settings = {
   zeusToken: '',
   defaultRepo: '',
   autoOpenBoard: true,
+  autoOpenEditor: false,
 };
 
 /**
@@ -222,4 +228,24 @@ export function titleFor(capture: Capture, note: string): string {
   const first = note.trim().split('\n')[0] ?? '';
   const base = first || capture.anchor.text.slice(0, 40) || capture.anchor.selector;
   return base.length > 72 ? base.slice(0, 72) : base;
+}
+
+/**
+ * Payload for the in-page annotator. Shares titleFor/buildDescription with the
+ * editor so both entry points submit the same card shape.
+ */
+export function buildInlineCard(
+  capture: Capture,
+  note: string,
+  acceptance: string,
+  assignee: ParticipantRef | null,
+  repo: string,
+  screenshotPath?: string | null,
+): CardPayload {
+  return {
+    title: titleFor(capture, note),
+    description: buildDescription(capture, note, repo, screenshotPath),
+    acceptance: acceptance.trim(),
+    assignee,
+  };
 }

@@ -1,19 +1,25 @@
 /**
  * nudge service worker.
  *
- * Three jobs only:
- *   1. inject the picker into the active tab (command or popup button);
- *   2. list the assignable participants for the editor dropdown;
- *   3. turn the last capture into a zeus board card.
+ * Four jobs only:
+ *   1. inject the picker into the active tab (toolbar click, command, menu);
+ *   2. turn a capture into a zeus board card (in-page card or full editor);
+ *   3. list the assignable participants for the assignee dropdown;
+ *   4. keep the screenshot next to the user's Downloads so the agent can open it.
  *
- * Everything else — the board, the assignee roster, the acceptance flow — lives
- * in zeus. nudge is a filing front-end, not a tracker.
+ * Everything else — the board, the roster, the acceptance flow — lives in zeus.
+ * nudge is a filing front-end, not a tracker.
  */
 
 import {
   buildCreateCardBody,
+  buildInlineCard,
+  loadCapture,
   loadSettings,
+  saveCapture,
+  shotFileName,
   type CardPayload,
+  type Capture,
   type ParticipantRef,
 } from './capture.js';
 
@@ -43,13 +49,79 @@ async function activeTabId(): Promise<number | null> {
   return typeof tab?.id === 'number' ? tab.id : null;
 }
 
+/** Flash the toolbar badge so a failed pick on an internal page is visible. */
+async function flashBadge(text: string, title: string): Promise<void> {
+  try {
+    await chrome.action.setBadgeBackgroundColor({ color: '#dc2626' });
+    await chrome.action.setBadgeText({ text });
+    await chrome.action.setTitle({ title });
+    setTimeout(() => {
+      void chrome.action.setBadgeText({ text: '' });
+      void chrome.action.setTitle({ title: 'nudge · 点击进入选取（Alt+Shift+N）' });
+    }, 4000);
+  } catch {
+    // Badge is cosmetic; never let it break the picker path.
+  }
+}
+
+async function pickOnActiveTab(): Promise<{ ok: boolean; error?: string }> {
+  const tabId = await activeTabId();
+  if (tabId === null) return { ok: false, error: '没有可注入的标签页' };
+  try {
+    await startPicker(tabId);
+    return { ok: true };
+  } catch (error) {
+    await flashBadge('!', `nudge 无法在此页面运行：${String(error)}`);
+    return { ok: false, error: String(error) };
+  }
+}
+
+// Toolbar click used to open the popup. It now goes straight into the picker:
+// one less layer between the user and the element they want to flag.
+chrome.action.onClicked.addListener(() => {
+  void pickOnActiveTab();
+});
+
 chrome.commands.onCommand.addListener((command) => {
   if (command !== 'start-picker') return;
-  void (async () => {
-    const tabId = await activeTabId();
-    if (tabId === null) return;
-    await startPicker(tabId);
-  })();
+  void pickOnActiveTab();
+});
+
+function createMenus(): void {
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({
+      id: 'nudge.pick',
+      title: '用 nudge 批注此元素',
+      contexts: ['all'],
+    });
+    chrome.contextMenus.create({
+      id: 'nudge.editor',
+      title: '打开 nudge 批注编辑器',
+      contexts: ['action'],
+    });
+    chrome.contextMenus.create({
+      id: 'nudge.settings',
+      title: 'nudge 设置…',
+      contexts: ['action'],
+    });
+  });
+}
+
+chrome.runtime.onInstalled.addListener(createMenus);
+chrome.runtime.onStartup.addListener(createMenus);
+
+chrome.contextMenus.onClicked.addListener((info) => {
+  if (info.menuItemId === 'nudge.pick') {
+    void pickOnActiveTab();
+    return;
+  }
+  if (info.menuItemId === 'nudge.editor') {
+    void chrome.tabs.create({ url: chrome.runtime.getURL('editor.html') });
+    return;
+  }
+  if (info.menuItemId === 'nudge.settings') {
+    void chrome.runtime.openOptionsPage();
+  }
 });
 
 interface CreateCardMessage {
@@ -88,7 +160,28 @@ interface CaptureMessage {
   payload: { anchor: Anchor; page: PageContext };
 }
 
-type IncomingMessage = CreateCardMessage | ListParticipantsMessage | StartPickerMessage | CaptureMessage;
+/** The in-page card submits text only; the worker owns screenshot + body. */
+interface FileCardMessage {
+  type: 'nudge.file-card';
+  payload: { note: string; acceptance: string; assignee: ParticipantRef | null };
+}
+
+interface OpenEditorMessage {
+  type: 'nudge.open-editor';
+}
+
+interface OpenSettingsMessage {
+  type: 'nudge.open-settings';
+}
+
+type IncomingMessage =
+  | CreateCardMessage
+  | ListParticipantsMessage
+  | StartPickerMessage
+  | CaptureMessage
+  | FileCardMessage
+  | OpenEditorMessage
+  | OpenSettingsMessage;
 
 /** zeus keeps no human roster, so assignees are agents and org positions. */
 interface ParticipantsResult {
@@ -155,20 +248,65 @@ async function createCard(payload: CardPayload): Promise<{ ok: boolean; id?: str
   return { ok: true, ...(created.id ? { id: created.id } : {}) };
 }
 
+/**
+ * Write a capture PNG into Downloads/nudge and return its absolute path.
+ * zeus has no artifact upload endpoint, so this path inside the card body is
+ * the only way the agent (same machine) can open the picture.
+ *
+ * The data URL goes straight to downloads.download: a service worker cannot
+ * mint blob URLs (URL.createObjectURL is unavailable in MV3 workers).
+ */
+async function persistShot(dataUrl: string | null, capture: Capture): Promise<string | null> {
+  if (!dataUrl || !chrome.downloads) return null;
+  try {
+    const id = await chrome.downloads.download({
+      url: dataUrl,
+      filename: `nudge/${shotFileName(capture.anchor.selector, capture.capturedAt)}`,
+      saveAs: false,
+    });
+    for (let i = 0; i < 30; i += 1) {
+      const [item] = await chrome.downloads.search({ id });
+      if (item?.state === 'complete' && item.filename) return item.filename;
+      if (item?.state === 'interrupted') return null;
+      await new Promise((resolve) => setTimeout(resolve, 120));
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/** Build + file a card from the last capture, keeping its screenshot. */
+async function fileCardFromLastCapture(input: FileCardMessage['payload']): Promise<{
+  ok: boolean;
+  id?: string;
+  error?: string;
+  shotPath?: string | null;
+}> {
+  const capture = await loadCapture();
+  if (!capture) return { ok: false, error: '还没有捕获，先点一个元素' };
+
+  // Keep the typed text on the capture so "在编辑器中微调" opens with it.
+  await saveCapture({ ...capture, note: input.note, acceptance: input.acceptance });
+
+  const settings = await loadSettings();
+  const shotPath = await persistShot(capture.screenshot, capture);
+  const payload = buildInlineCard(
+    capture,
+    input.note,
+    input.acceptance,
+    input.assignee,
+    settings.defaultRepo,
+    shotPath,
+  );
+  const result = await createCard(payload);
+  return { ...result, shotPath };
+}
+
 chrome.runtime.onMessage.addListener((message: IncomingMessage, _sender, sendResponse) => {
   if (message?.type === 'nudge.start-picker') {
     void (async () => {
-      const tabId = await activeTabId();
-      if (tabId === null) {
-        sendResponse({ ok: false, error: '没有活动标签页' });
-        return;
-      }
-      try {
-        await startPicker(tabId);
-        sendResponse({ ok: true });
-      } catch (error) {
-        sendResponse({ ok: false, error: String(error) });
-      }
+      sendResponse(await pickOnActiveTab());
     })();
     return true;
   }
@@ -176,22 +314,42 @@ chrome.runtime.onMessage.addListener((message: IncomingMessage, _sender, sendRes
   if (message?.type === 'nudge.capture') {
     void (async () => {
       try {
+        // A failed screenshot must not lose the capture: the anchor is still
+        // worth filing, and the card shows the missing-image warning.
         let screenshot: string | null = null;
-        const tab = await activeTab();
-        if (tab && typeof tab.windowId === 'number') {
-          screenshot = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' });
+        let warning = '';
+        try {
+          const tab = await activeTab();
+          if (tab && typeof tab.windowId === 'number') {
+            screenshot = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' });
+          }
+        } catch (error) {
+          warning = `截图失败：${String(error)}`;
         }
-        const capture = {
+        const capture: Capture = {
           anchor: message.payload.anchor,
           page: message.payload.page,
           note: '',
           acceptance: '',
           screenshot,
-          annotations: [] as import('./annotate').Annotation[],
+          annotations: [],
           capturedAt: new Date().toISOString(),
         };
-        await chrome.storage.local.set({ 'nudge.lastCapture': capture });
-        sendResponse({ ok: true });
+        await saveCapture(capture);
+        // The page card renders the thumbnail right away; the editor reads the
+        // same capture back from storage.
+        sendResponse({ ok: true, capture, warning });
+      } catch (error) {
+        sendResponse({ ok: false, error: String(error) });
+      }
+    })();
+    return true;
+  }
+
+  if (message?.type === 'nudge.file-card') {
+    void (async () => {
+      try {
+        sendResponse(await fileCardFromLastCapture(message.payload));
       } catch (error) {
         sendResponse({ ok: false, error: String(error) });
       }
@@ -214,6 +372,30 @@ chrome.runtime.onMessage.addListener((message: IncomingMessage, _sender, sendRes
     void (async () => {
       try {
         sendResponse(await createCard(message.payload));
+      } catch (error) {
+        sendResponse({ ok: false, error: String(error) });
+      }
+    })();
+    return true;
+  }
+
+  if (message?.type === 'nudge.open-editor') {
+    void (async () => {
+      try {
+        await chrome.tabs.create({ url: chrome.runtime.getURL('editor.html') });
+        sendResponse({ ok: true });
+      } catch (error) {
+        sendResponse({ ok: false, error: String(error) });
+      }
+    })();
+    return true;
+  }
+
+  if (message?.type === 'nudge.open-settings') {
+    void (async () => {
+      try {
+        await chrome.runtime.openOptionsPage();
+        sendResponse({ ok: true });
       } catch (error) {
         sendResponse({ ok: false, error: String(error) });
       }

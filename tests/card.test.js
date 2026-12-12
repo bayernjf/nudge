@@ -9,6 +9,7 @@ import {
   CARD_FIELDS,
   PARTICIPANT_TYPES,
   buildCreateCardBody,
+  buildInlineCard,
 } from '../dist/capture.js';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -60,6 +61,52 @@ test('a selected assignee is sent as a bare {type,id,name} reference', () => {
   assert.deepEqual(body.assignee, ref);
   assert.ok(PARTICIPANT_TYPES.includes(body.assignee.type));
   assert.notEqual(body.assignee, ref, 'assignee should be copied, not aliased');
+});
+
+const capture = {
+  anchor: {
+    selector: '#save',
+    tag: 'button',
+    text: '保存',
+    attrs: {},
+    rect: { x: 0, y: 0, width: 10, height: 10 },
+    styles: {},
+    component: null,
+  },
+  page: {
+    url: 'https://example.com/a',
+    title: 'A',
+    viewport: { width: 1280, height: 800 },
+    dpr: 2,
+    theme: 'light',
+  },
+  note: '',
+  acceptance: '',
+  screenshot: null,
+  annotations: [],
+  capturedAt: '2026-12-12T10:00:00.000Z',
+};
+
+test('inline card shares the editor title and description builders', () => {
+  const built = buildInlineCard(
+    capture,
+    '按钮贴边\n太挤了',
+    '  留 8px 间距  ',
+    null,
+    'nudge',
+    '/Users/x/Downloads/nudge/shot.png',
+  );
+  assert.equal(built.title, '按钮贴边');
+  assert.equal(built.acceptance, '留 8px 间距');
+  assert.ok(built.description.includes('### 锚点'));
+  assert.ok(built.description.includes('/Users/x/Downloads/nudge/shot.png'));
+});
+
+test('inline card keeps empty acceptance empty and leaves unassigned cards null', () => {
+  const built = buildInlineCard(capture, '只写备注', '   ', null, '');
+  assert.equal(built.acceptance, '');
+  assert.equal(built.assignee, null);
+  assert.equal('acceptance' in buildCreateCardBody(built), false);
 });
 
 test('mirrors zeus board contract when the zeus checkout is available', (t) => {

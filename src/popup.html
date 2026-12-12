@@ -2,70 +2,82 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <title>nudge</title>
+    <title>nudge 设置</title>
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
-    <header>
-      <strong>nudge</strong>
-      <span class="tagline">截图 · 选中 · 建卡</span>
-    </header>
+    <main class="shell">
+      <header>
+        <strong>nudge</strong>
+        <span class="tagline">选中元素 · 页面内批注 · 建卡</span>
+      </header>
 
-    <section id="shotRow" hidden>
-      <button id="openEditor" type="button" class="primary wide">打开批注编辑器</button>
-      <div class="thumb-wrap">
-        <img id="thumb" alt="最近一次截图" />
-      </div>
-      <p id="shotMeta" class="shot-meta"></p>
-    </section>
+      <section class="howto">
+        <div class="howto-title">怎么开始</div>
+        <p>
+          点工具栏的 nudge 图标，或按 <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd>，然后点页面上的元素。
+          选中后会直接在页面里弹出批注卡，不用再回到这里。
+        </p>
+      </section>
 
-    <section id="capture" hidden>
-      <div class="row">
-        <span class="label">元素</span>
-        <code id="selector"></code>
-      </div>
-      <div class="row" id="componentRow" hidden>
-        <span class="label">组件</span>
-        <code id="component"></code>
-      </div>
-      <div class="row" id="sourceRow" hidden>
-        <span class="label">源码</span>
-        <code id="source"></code>
-      </div>
-      <div class="row">
-        <span class="label">页面</span>
-        <code id="page"></code>
-      </div>
-    </section>
+      <section id="shotRow" hidden>
+        <div class="section-title">最近一次捕获</div>
+        <button id="openEditor" type="button" class="primary wide">打开批注编辑器</button>
+        <div class="thumb-wrap">
+          <img id="thumb" alt="最近一次截图" />
+        </div>
+        <p id="shotMeta" class="shot-meta"></p>
+      </section>
 
-    <p id="empty" class="empty">还没有抓取。点下面的按钮，然后在页面上点一个元素。</p>
+      <section id="capture" hidden>
+        <div class="section-title">捕获详情</div>
+        <div class="row">
+          <span class="label">元素</span>
+          <code id="selector"></code>
+        </div>
+        <div class="row" id="componentRow" hidden>
+          <span class="label">组件</span>
+          <code id="component"></code>
+        </div>
+        <div class="row" id="sourceRow" hidden>
+          <span class="label">源码</span>
+          <code id="source"></code>
+        </div>
+        <div class="row">
+          <span class="label">页面</span>
+          <code id="page"></code>
+        </div>
+      </section>
 
-    <div class="actions">
-      <button id="pick" type="button">开始选取</button>
-    </div>
+      <p id="empty" class="empty">还没有捕获。点工具栏图标开始。</p>
 
-    <p id="status" class="status" role="status"></p>
+      <p id="status" class="status" role="status"></p>
 
-    <details class="settings">
-      <summary>连接设置</summary>
-      <label class="field">
-        <span>zeus 地址</span>
-        <input id="zeusBaseUrl" type="text" placeholder="http://127.0.0.1:8787" />
-      </label>
-      <label class="field">
-        <span>zeus token</span>
-        <input id="zeusToken" type="password" placeholder="board write scope" />
-      </label>
-      <label class="field">
-        <span>默认 repo</span>
-        <input id="defaultRepo" type="text" placeholder="zeus" />
-      </label>
-      <label class="field check">
-        <input id="autoOpenBoard" type="checkbox" />
-        <span>建卡成功后自动打开看板</span>
-      </label>
-      <button id="saveSettings" type="button">保存</button>
-    </details>
+      <details class="settings" open>
+        <summary>连接设置</summary>
+        <label class="field">
+          <span>zeus 地址</span>
+          <input id="zeusBaseUrl" type="text" placeholder="http://127.0.0.1:8787" />
+        </label>
+        <label class="field">
+          <span>zeus token</span>
+          <input id="zeusToken" type="password" placeholder="board write scope" />
+        </label>
+        <label class="field">
+          <span>默认 repo</span>
+          <input id="defaultRepo" type="text" placeholder="zeus" />
+        </label>
+        <label class="field check">
+          <input id="autoOpenBoard" type="checkbox" />
+          <span>建卡成功后自动打开看板</span>
+        </label>
+        <label class="field check">
+          <input id="autoOpenEditor" type="checkbox" />
+          <span>选中后直接打开批注编辑器（跳过页面内批注卡）</span>
+        </label>
+        <button id="saveSettings" type="button">保存</button>
+      </details>
+    </main>
 
     <script type="module" src="popup.js"></script>
   </body>
