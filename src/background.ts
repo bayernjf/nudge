@@ -163,7 +163,19 @@ chrome.tabs.onRemoved.addListener((tabId) => {
     try {
       const tab = await chrome.tabs.get(source);
       await chrome.tabs.update(source, { active: true });
-      await chrome.windows.update(tab.windowId, { focused: true });
+      // The card stays on the page while the editor is open; here we only fold
+      // the editor's final state back into it. A failing send must never cost
+      // the user the draft, so the tab switch above already happened.
+      try {
+        await chrome.tabs.sendMessage(source, { type: 'nudge.sync-card' });
+      } catch {
+        // The page cannot take messages; the card will rebuild on the next pick.
+      }
+      try {
+        await chrome.windows.update(tab.windowId, { focused: true });
+      } catch {
+        // Focus is cosmetic; the tab is already active.
+      }
     } catch {
       // The source tab is gone too; nothing to restore.
     }

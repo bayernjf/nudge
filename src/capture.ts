@@ -28,6 +28,8 @@ export interface Capture {
   acceptance: string;
   /** Picked in the in-page card; carried so the editor does not lose it. */
   assignee?: ParticipantRef | null;
+  /** Annotated render for the card thumbnail; the raw screenshot stays clean. */
+  preview?: string | null;
   screenshot: string | null;
   annotations: Annotation[];
   capturedAt: string;
