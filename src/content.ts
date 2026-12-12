@@ -178,24 +178,33 @@ function pageContext(): {
 }
 
 interface OverlayNodes {
-  box: HTMLDivElement;
-  hint: HTMLDivElement;
-  hintLabel: HTMLSpanElement;
-  hintSub: HTMLSpanElement;
   root: HTMLDivElement;
+  box: HTMLDivElement;
+  label: HTMLDivElement;
+  line: HTMLDivElement;
+  exit: HTMLButtonElement;
+  toast: HTMLDivElement;
 }
 
-function hintFont(weight: number, color: string): string {
-  return (
-    `all:initial;color:${color};font:${weight} 12px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',` +
-    `'PingFang SC',sans-serif;letter-spacing:.01em;`
-  );
-}
-
+/**
+ * Picker chrome that stays out of the page's way:
+ *   - a 2px top rail signals the mode without covering any content;
+ *   - a DevTools-style tag follows the hovered element;
+ *   - a corner button exits without the keyboard;
+ *   - the shortcut toast is shown once per install.
+ */
 function mountOverlay(): OverlayNodes {
   const root = document.createElement('div');
   root.id = '__nudge_root';
   root.setAttribute('style', 'all:initial;position:fixed;inset:0;z-index:2147483647;pointer-events:none;');
+
+  const line = document.createElement('div');
+  line.setAttribute(
+    'style',
+    'all:initial;position:fixed;top:0;left:0;right:0;height:2px;pointer-events:none;' +
+      'background:linear-gradient(90deg,rgba(59,130,246,0),#3b82f6 20%,#60a5fa 50%,#3b82f6 80%,rgba(59,130,246,0));' +
+      'opacity:.9;',
+  );
 
   const box = document.createElement('div');
   box.setAttribute(
@@ -204,38 +213,69 @@ function mountOverlay(): OverlayNodes {
       'border-radius:3px;pointer-events:none;transition:all 60ms linear;',
   );
 
-  const hint = document.createElement('div');
-  hint.setAttribute(
+  const label = document.createElement('div');
+  label.setAttribute(
     'style',
-    'all:initial;position:fixed;left:50%;top:14px;transform:translateX(-50%);display:flex;' +
-      'align-items:center;gap:10px;background:rgba(15,23,42,.94);padding:8px 14px;border-radius:999px;' +
-      'box-shadow:0 10px 30px rgba(2,6,23,.3),0 0 0 1px rgba(148,163,184,.14) inset;pointer-events:none;',
+    'all:initial;position:fixed;display:none;max-width:340px;overflow:hidden;text-overflow:ellipsis;' +
+      'white-space:nowrap;background:rgba(15,23,42,.95);color:#93c5fd;border:1px solid rgba(59,130,246,.35);' +
+      'border-radius:6px;padding:2px 7px;pointer-events:none;' +
+      'font:10px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;',
   );
 
-  const dot = document.createElement('span');
-  dot.setAttribute(
+  const exit = document.createElement('button');
+  exit.type = 'button';
+  exit.title = '退出选取（Esc）';
+  exit.textContent = '✕';
+  exit.setAttribute(
     'style',
-    'all:initial;display:inline-block;width:7px;height:7px;border-radius:99px;background:#60a5fa;' +
-      'box-shadow:0 0 0 3px rgba(96,165,250,.18);',
+    'all:initial;position:fixed;right:18px;bottom:18px;width:38px;height:38px;border-radius:99px;' +
+      'display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;' +
+      'background:rgba(15,23,42,.72);color:#e2e8f0;border:1px solid rgba(148,163,184,.3);' +
+      'box-shadow:0 6px 20px rgba(2,6,23,.35);backdrop-filter:blur(8px);' +
+      'font:14px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;',
   );
 
-  const hintLabel = document.createElement('span');
-  hintLabel.setAttribute('style', hintFont(650, '#f8fafc'));
-  hintLabel.textContent = '点击元素选中';
+  const toast = document.createElement('div');
+  toast.setAttribute(
+    'style',
+    'all:initial;position:fixed;left:50%;bottom:72px;transform:translateX(-50%);display:none;' +
+      'align-items:center;background:rgba(15,23,42,.94);color:#f8fafc;padding:8px 14px;border-radius:999px;' +
+      'box-shadow:0 10px 30px rgba(2,6,23,.3),0 0 0 1px rgba(148,163,184,.14) inset;pointer-events:none;' +
+      'font:12px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;' +
+      'opacity:1;transition:opacity .35s ease;',
+  );
 
-  const hintSub = document.createElement('span');
-  hintSub.setAttribute('style', hintFont(400, '#94a3b8'));
-  hintSub.textContent = 'Esc 退出 · Alt+Shift+N 重新开始';
+  const style = document.createElement('style');
+  style.textContent = '#__nudge_root button:hover{background:rgba(30,41,59,.95)!important;}';
 
-  hint.append(dot, hintLabel, hintSub);
-  root.append(box, hint);
+  root.append(style, line, box, label, exit, toast);
   document.documentElement.append(root);
-  return { box, hint, hintLabel, hintSub, root };
+  return { root, box, label, line, exit, toast };
+}
+
+/** First-run shortcut hint; `nudge.hintSeen` keeps later picks quiet. */
+async function showHintOnce(toast: HTMLDivElement): Promise<void> {
+  try {
+    const stored = (await chrome.storage.local.get(['nudge.hintSeen'])) as Record<string, unknown>;
+    if (stored['nudge.hintSeen']) return;
+    await chrome.storage.local.set({ 'nudge.hintSeen': true });
+  } catch {
+    // Storage unavailable: show it this once and move on.
+  }
+  toast.textContent = '点击元素选中 · Esc 退出 · Alt+Shift+N 随时开始';
+  toast.style.display = 'flex';
+  window.setTimeout(() => {
+    toast.style.opacity = '0';
+    window.setTimeout(() => {
+      toast.style.display = 'none';
+    }, 400);
+  }, 4200);
 }
 
 function unhover(nodes: OverlayNodes): void {
   nodes.box.style.width = '0px';
   nodes.box.style.height = '0px';
+  nodes.label.style.display = 'none';
 }
 
 function highlight(nodes: OverlayNodes, el: Element): void {
@@ -244,6 +284,13 @@ function highlight(nodes: OverlayNodes, el: Element): void {
   nodes.box.style.top = `${rect.top}px`;
   nodes.box.style.width = `${rect.width}px`;
   nodes.box.style.height = `${rect.height}px`;
+
+  const tag = el.tagName.toLowerCase();
+  const id = el.id && !/:|\s/.test(el.id) ? `#${el.id}` : '';
+  nodes.label.textContent = `${tag}${id} · ${Math.round(rect.width)}×${Math.round(rect.height)}`;
+  nodes.label.style.display = 'block';
+  nodes.label.style.left = `${Math.max(2, rect.left)}px`;
+  nodes.label.style.top = rect.top > 24 ? `${rect.top - 24}px` : `${rect.top + 2}px`;
 }
 
 /** Entry point, called by the classic-script boot shim. */
@@ -255,6 +302,9 @@ export function start(): void {
   cardHost = null;
 
   const nodes = mountOverlay();
+  // Crosshair is the zero-pixel mode signal; restore whatever the page had.
+  const previousCursor = document.documentElement.style.cursor;
+  document.documentElement.style.cursor = 'crosshair';
   let current: Element | null = null;
   let finished = false;
 
@@ -268,8 +318,11 @@ export function start(): void {
     if (finished) return;
     finished = true;
     detach();
+    document.documentElement.style.cursor = previousCursor;
     nodes.root.remove();
   }
+
+  nodes.exit.addEventListener('click', () => cleanup());
 
   function onMove(event: MouseEvent): void {
     const target = event.target as Element | null;
@@ -285,16 +338,15 @@ export function start(): void {
     const target = event.target as Element | null;
     if (!target || finished) return;
 
-    // Stop picking but keep the hint visible: the capture round-trip takes a
-    // beat, and a silent gap reads like a broken click. `cleanup()` still has
-    // to run at the end, so do not flip `finished` here.
+    // Stop picking and hide the whole overlay before captureVisibleTab.
+    // `display:none`, not `visibility:hidden`: every child resets itself with
+    // `all:initial`, which turns visibility back on and let the old hint pill
+    // leak into screenshots.
     detach();
     nodes.box.style.width = '0px';
     nodes.box.style.height = '0px';
-    nodes.hintLabel.textContent = '正在抓取元素…';
-    nodes.hintSub.textContent = '很快就好';
-    // Hide before captureVisibleTab: the hint pill must not end up in the shot.
-    nodes.root.style.visibility = 'hidden';
+    nodes.label.style.display = 'none';
+    nodes.root.style.display = 'none';
 
     const selector = buildSelector(target);
     const component = await requestComponentInfo(selector);
@@ -364,6 +416,7 @@ export function start(): void {
   document.addEventListener('click', onClick, true);
   document.addEventListener('keydown', onKey, true);
   window.addEventListener('blur', () => unhover(nodes), { once: true });
+  void showHintOnce(nodes.toast);
 }
 
 /* ------------------------------------------------------------------ *
