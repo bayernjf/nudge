@@ -10,9 +10,7 @@
       <strong>nudge</strong>
       <span class="tagline">批注编辑器</span>
       <span class="tool-spacer"></span>
-      <button type="button" id="undo" title="撤销上一条">撤销</button>
-      <button type="button" id="clear" title="清空全部批注">清空</button>
-      <button type="button" id="close" title="关闭">关闭</button>
+      <button type="button" id="close" class="icon-btn" title="关闭" aria-label="关闭">✕</button>
     </header>
 
     <main>
@@ -24,6 +22,9 @@
           <button type="button" class="tool-btn" data-tool="text" title="文字  T">文字</button>
           <span class="hint" id="hint">点选拖动 · 拖拽绘制 · 文字工具点一下再输入 · Delete 删除</span>
           <span class="hint-spacer"></span>
+          <button type="button" id="undo" title="撤销上一条">撤销</button>
+          <button type="button" id="clear" title="清空全部批注">清空</button>
+          <span class="tool-sep" aria-hidden="true"></span>
           <button type="button" id="zoom" title="切换适应窗口 / 原始尺寸  0">适应</button>
           <button type="button" id="focus" title="隐藏右侧栏，画布铺满   F">专注</button>
         </div>
