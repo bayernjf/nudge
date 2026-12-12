@@ -20,3 +20,5 @@
 | 2026-12-12 | 建卡成功后自动打开看板（ND-06）：`boardUrl()` + `autoOpenBoard` 设置，popup 加开关 | `c8e95ae` |
 | 2026-12-12 | 卡片正文只保留 repo 展示名并强制隔离 worktree，修复绝对路径诱导绕过 worktree（ND-07） | `6637dd0` |
 | 2026-12-12 | 文档同步：README 更新入口与页面内批注主线，AGENTS 改写硬约束 7（批注分层），handoff 登记 ND-08 | `28a3bbd` |
+| 2026-12-12 | 选取器提示边缘化：2px 顶部状态线 + DevTools 式元素标签 + 右下角退出圆点 + 一次性快捷键 toast + crosshair 光标；同时修复子元素 `all:initial` 让父级 `visibility:hidden` 失效、提示条被截进 capture 的问题（改为 `display:none`） | `119f371` |
+| 2026-12-12 | 交互重构（ND-08）：图标 / Alt+Shift+N / 右键菜单直达选取，popup 改 `options_ui` 设置页，页面内 shadow DOM 批注卡直接建卡并支持连续标注，「编辑器微调」保留画布入口；截图落 `Downloads/nudge` 且 `captureVisibleTab` 失败不再丢 capture | `56ce6fe` |
