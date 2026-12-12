@@ -23,6 +23,7 @@ import {
   type ParticipantRef,
   type Settings,
 } from './capture.js';
+import { applyI18n, pickerShortcut, t } from './i18n.js';
 
 type Tool = 'select' | 'rect' | 'arrow' | 'text';
 
@@ -572,17 +573,15 @@ let focused = false;
 function syncZoom(): void {
   const oneToOne = zoom === '100';
   nodes.wrap.classList.toggle('zoom-100', oneToOne);
-  nodes.zoom.textContent = oneToOne ? '原始尺寸' : '适应';
+  nodes.zoom.textContent = oneToOne ? t('editor_zoom_real') : t('editor_zoom_fit');
   nodes.zoom.classList.toggle('active', oneToOne);
 }
 
 function syncFocus(): void {
   document.querySelector('main')?.classList.toggle('focus', focused);
-  nodes.focus.textContent = focused ? '退出专注' : '专注';
+  nodes.focus.textContent = focused ? t('editor_focus_exit') : t('editor_focus');
   nodes.focus.classList.toggle('active', focused);
-  nodes.hint.textContent = focused
-    ? '专注模式 · F 退出后可填写批注'
-    : '点选拖动 · 拖拽绘制 · 文字工具点一下再输入 · Delete 删除';
+  nodes.hint.textContent = focused ? t('editor_hint_focus') : t('editor_hint');
 }
 
 nodes.zoom.addEventListener('click', () => {
@@ -702,12 +701,12 @@ async function loadParticipants(): Promise<void> {
       | { ok: boolean; participants?: ParticipantRef[]; error?: string }
       | undefined;
     if (!result?.ok) {
-      fail(result?.error ?? '参与者列表拉取失败');
+      fail(result?.error ?? t('editor_participants_failed'));
       return;
     }
     participants = result.participants ?? [];
     if (participants.length === 0) {
-      hint.textContent = 'zeus 里还没有可指派的岗位';
+      hint.textContent = t('editor_no_participants');
       hint.dataset.state = 'ok';
       return;
     }
@@ -717,7 +716,7 @@ async function loadParticipants(): Promise<void> {
       option.textContent = `${participant.name}（${participant.type}）`;
       nodes.assignee.append(option);
     }
-    hint.textContent = `${participants.length} 个可选`;
+    hint.textContent = t('editor_count', [String(participants.length)]);
     hint.dataset.state = 'ok';
   } catch (error) {
     fail(String(error));
@@ -764,11 +763,11 @@ async function submit(capture: Capture, cfg: Settings): Promise<void> {
   const repo = cfg.defaultRepo.trim();
   nodes.file.disabled = true;
 
-  setStatus('保存截图…');
+  setStatus(t('editor_saving'));
   const annotated = composeAnnotated();
   const shotPath = annotated ? await saveShotLocally(annotated, capture) : null;
 
-  setStatus('提交中…');
+  setStatus(t('editor_submitting'));
   const payload = {
     title: titleFor(capture, note),
     description: buildDescription(capture, note, repo, shotPath),
@@ -781,20 +780,23 @@ async function submit(capture: Capture, cfg: Settings): Promise<void> {
       | { ok: boolean; id?: string; error?: string }
       | undefined;
     if (result?.ok) {
-      const created = `已创建 ${result.id ?? ''}`.trim();
-      const suffix = shotPath ? '' : '（截图未保存）';
-      setStatus(created + suffix, shotPath ? 'ok' : 'err');
+      const created = result.id
+        ? shotPath
+          ? t('editor_created', [result.id])
+          : t('editor_created_noshot', [result.id])
+        : '';
+      setStatus(created, shotPath ? 'ok' : 'err');
       if (cfg.autoOpenBoard) {
         // Open only after the card exists: a failed create must never land the
         // user on an empty board wondering what happened.
         try {
           await chrome.tabs.create({ url: boardUrl(cfg.zeusBaseUrl) });
         } catch (error) {
-          setStatus(`${created}${suffix}，看板未打开：${String(error)}`, 'err');
+          setStatus(t('editor_board_failed', [created, String(error)]), 'err');
         }
       }
     } else {
-      setStatus(result?.error ?? '创建失败', 'err');
+      setStatus(result?.error ?? t('editor_failed'), 'err');
       nodes.file.disabled = false;
     }
   } catch (error) {
@@ -816,6 +818,11 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 
 async function init(): Promise<void> {
+  applyI18n();
+  // The empty state is the one place that teaches the shortcut, so it names the
+  // binding that is live right now instead of the manifest suggestion.
+  const shortcut = await pickerShortcut();
+  nodes.empty.textContent = shortcut ? t('editor_empty', [shortcut]) : t('editor_empty_nokey');
   syncToolActive();
   syncZoom();
   syncFocus();

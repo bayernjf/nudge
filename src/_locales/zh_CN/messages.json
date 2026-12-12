@@ -1,0 +1,341 @@
+{
+  "ext_name": {
+    "message": "nudge"
+  },
+  "ext_desc": {
+    "message": "选中页面元素、标注，并把带代码级锚点的卡片提交到 zeus 看板。"
+  },
+  "action_title": {
+    "message": "点击进入选取"
+  },
+  "command_start_picker": {
+    "message": "在当前标签页开始选取元素"
+  },
+  "menu_pick": {
+    "message": "用 nudge 批注此元素"
+  },
+  "menu_editor": {
+    "message": "打开 nudge 批注编辑器"
+  },
+  "menu_settings": {
+    "message": "nudge 设置…"
+  },
+  "picker_exit_title": {
+    "message": "退出选取（Esc）"
+  },
+  "picker_toast": {
+    "message": "点击元素选中 · Esc 退出"
+  },
+  "picker_toast_key": {
+    "message": "点击元素选中 · Esc 退出 · $1 随时开始"
+  },
+  "card_aria": {
+    "message": "nudge 批注"
+  },
+  "card_close": {
+    "message": "关闭"
+  },
+  "card_shot_alt": {
+    "message": "元素所在页面截图"
+  },
+  "card_note": {
+    "message": "备注"
+  },
+  "card_note_ph": {
+    "message": "哪里不对、希望改成什么样"
+  },
+  "card_accept": {
+    "message": "验收"
+  },
+  "card_accept_ph": {
+    "message": "怎么算完成（选填）"
+  },
+  "card_assignee": {
+    "message": "指派"
+  },
+  "card_unassigned": {
+    "message": "不分配"
+  },
+  "card_search_ph": {
+    "message": "搜索名字或角色"
+  },
+  "card_no_match": {
+    "message": "没有匹配的名字或角色"
+  },
+  "card_no_assignees": {
+    "message": "暂无可指派对象"
+  },
+  "card_file": {
+    "message": "建卡"
+  },
+  "card_file_again": {
+    "message": "再标一个"
+  },
+  "card_annotate": {
+    "message": "标注"
+  },
+  "card_annotate_title": {
+    "message": "打开标注编辑器画框、箭头、文字"
+  },
+  "card_again": {
+    "message": "重选"
+  },
+  "card_kbd_hint": {
+    "message": "⌘/Ctrl + Enter 建卡 · Esc 关闭"
+  },
+  "card_pick_first": {
+    "message": "先写一句备注，agent 才知道要改什么"
+  },
+  "card_filing": {
+    "message": "建卡中…"
+  },
+  "card_created": {
+    "message": "已创建 $1"
+  },
+  "card_created_shot": {
+    "message": "已创建 $1 · 截图已存 Downloads/nudge"
+  },
+  "card_failed": {
+    "message": "创建失败"
+  },
+  "card_shot_failed": {
+    "message": "截图未完成：$1"
+  },
+  "card_draft_restored": {
+    "message": "已恢复上次未提交的草稿"
+  },
+  "card_count": {
+    "message": "$1 个可选 · 点开可搜索"
+  },
+  "card_none": {
+    "message": "暂无指派对象，不影响建卡"
+  },
+  "card_assignee_error": {
+    "message": "指派列表不可用，不影响建卡"
+  },
+  "card_assignee_loading": {
+    "message": "正在加载指派列表…"
+  },
+  "card_capture_failed": {
+    "message": "捕获失败"
+  },
+  "editor_title": {
+    "message": "nudge · 批注"
+  },
+  "editor_tagline": {
+    "message": "批注编辑器"
+  },
+  "editor_toolbar_aria": {
+    "message": "批注工具"
+  },
+  "tool_select": {
+    "message": "选择"
+  },
+  "tool_select_title": {
+    "message": "选择并拖动  V"
+  },
+  "tool_rect": {
+    "message": "框选"
+  },
+  "tool_rect_title": {
+    "message": "矩形框  R"
+  },
+  "tool_arrow": {
+    "message": "箭头"
+  },
+  "tool_arrow_title": {
+    "message": "箭头  A"
+  },
+  "tool_text": {
+    "message": "文字"
+  },
+  "tool_text_title": {
+    "message": "文字  T"
+  },
+  "editor_hint": {
+    "message": "点选拖动 · 拖拽绘制 · 文字工具点一下再输入 · Delete 删除"
+  },
+  "editor_hint_focus": {
+    "message": "专注模式 · F 退出后可填写批注"
+  },
+  "editor_undo": {
+    "message": "撤销"
+  },
+  "editor_undo_title": {
+    "message": "撤销上一条"
+  },
+  "editor_clear": {
+    "message": "清空"
+  },
+  "editor_clear_title": {
+    "message": "清空全部批注"
+  },
+  "editor_zoom_fit": {
+    "message": "适应"
+  },
+  "editor_zoom_real": {
+    "message": "原始尺寸"
+  },
+  "editor_zoom_title": {
+    "message": "切换适应窗口 / 原始尺寸  0"
+  },
+  "editor_focus": {
+    "message": "专注"
+  },
+  "editor_focus_exit": {
+    "message": "退出专注"
+  },
+  "editor_focus_title": {
+    "message": "隐藏右侧栏，画布铺满   F"
+  },
+  "editor_empty": {
+    "message": "还没有截图。点工具栏的 nudge 图标（或 $1）选中页面元素，再回到这里。"
+  },
+  "editor_empty_nokey": {
+    "message": "还没有截图。点工具栏的 nudge 图标选中页面元素，再回到这里。"
+  },
+  "label_selector": {
+    "message": "元素"
+  },
+  "label_component": {
+    "message": "组件"
+  },
+  "label_source": {
+    "message": "源码"
+  },
+  "label_page": {
+    "message": "页面"
+  },
+  "editor_field_note": {
+    "message": "批注"
+  },
+  "editor_note_ph": {
+    "message": "这个按钮和输入框贴在一起了，视觉上应该有明显分组"
+  },
+  "editor_field_acceptance": {
+    "message": "验收标准"
+  },
+  "editor_acceptance_ph": {
+    "message": "两者之间应该看得出层级分隔"
+  },
+  "editor_field_assignee": {
+    "message": "指派"
+  },
+  "editor_assignee_loading": {
+    "message": "加载中…"
+  },
+  "editor_unassigned": {
+    "message": "不分配"
+  },
+  "editor_file": {
+    "message": "创建卡片"
+  },
+  "editor_saving": {
+    "message": "保存截图…"
+  },
+  "editor_submitting": {
+    "message": "提交中…"
+  },
+  "editor_created": {
+    "message": "已创建 $1"
+  },
+  "editor_created_noshot": {
+    "message": "已创建 $1（截图未保存）"
+  },
+  "editor_board_failed": {
+    "message": "$1，看板未打开：$2"
+  },
+  "editor_failed": {
+    "message": "创建失败"
+  },
+  "editor_participants_failed": {
+    "message": "参与者列表拉取失败"
+  },
+  "editor_no_participants": {
+    "message": "zeus 里还没有可指派的岗位"
+  },
+  "editor_count": {
+    "message": "$1 个可选"
+  },
+  "popup_title": {
+    "message": "nudge 设置"
+  },
+  "popup_tagline": {
+    "message": "选中元素 · 页面内批注 · 建卡"
+  },
+  "popup_howto_title": {
+    "message": "怎么开始"
+  },
+  "popup_howto": {
+    "message": "点工具栏的 nudge 图标，或按 $1，然后点页面上的元素。选中后会直接在页面里弹出批注卡，不用再回到这里。"
+  },
+  "popup_howto_nokey": {
+    "message": "点工具栏的 nudge 图标，然后点页面上的元素。选中后会直接在页面里弹出批注卡，不用再回到这里。"
+  },
+  "popup_last_capture": {
+    "message": "最近一次捕获"
+  },
+  "popup_open_editor": {
+    "message": "打开批注编辑器"
+  },
+  "popup_thumb_alt": {
+    "message": "最近一次截图"
+  },
+  "popup_annotated": {
+    "message": "已标注 $1 处 · 点上面按钮继续编辑"
+  },
+  "popup_no_annotation": {
+    "message": "还没有标注"
+  },
+  "popup_capture_detail": {
+    "message": "捕获详情"
+  },
+  "popup_empty": {
+    "message": "还没有捕获。点工具栏图标开始。"
+  },
+  "popup_connection": {
+    "message": "连接设置"
+  },
+  "popup_zeus_url": {
+    "message": "zeus 地址"
+  },
+  "popup_zeus_token": {
+    "message": "zeus token"
+  },
+  "popup_default_repo": {
+    "message": "默认 repo"
+  },
+  "popup_auto_board": {
+    "message": "建卡成功后自动打开看板"
+  },
+  "popup_auto_editor": {
+    "message": "选中后直接打开批注编辑器（跳过页面内批注卡）"
+  },
+  "popup_save": {
+    "message": "保存"
+  },
+  "popup_saved": {
+    "message": "设置已保存"
+  },
+  "err_no_tab": {
+    "message": "没有可注入的标签页"
+  },
+  "err_page": {
+    "message": "nudge 无法在此页面运行：$1"
+  },
+  "err_no_token": {
+    "message": "未配置 zeus token，请先在扩展设置里填写"
+  },
+  "err_unreachable": {
+    "message": "连不上 zeus：$1"
+  },
+  "err_http": {
+    "message": "zeus 返回 $1：$2"
+  },
+  "err_no_capture": {
+    "message": "还没有捕获，先点一个元素"
+  },
+  "err_shot": {
+    "message": "截图失败：$1"
+  }
+}

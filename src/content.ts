@@ -8,6 +8,30 @@
  * scope, so importing them in Node is safe.
  */
 
+/**
+ * chrome.i18n wrapper. This file cannot import `i18n.ts`: MV3 injected scripts
+ * are classic scripts, so the helper is duplicated here by necessity.
+ */
+function t(key: string, subs?: string[]): string {
+  try {
+    return chrome.i18n.getMessage(key, subs) || key;
+  } catch {
+    return key;
+  }
+}
+
+/** The live picker shortcut. Content scripts have no chrome.commands. */
+async function pickerShortcut(): Promise<string> {
+  try {
+    const reply = (await chrome.runtime.sendMessage({ type: 'nudge.get-shortcut' })) as
+      | { shortcut?: string }
+      | undefined;
+    return reply?.shortcut ?? '';
+  } catch {
+    return '';
+  }
+}
+
 export interface Anchor {
   selector: string;
   tag: string;
@@ -224,7 +248,7 @@ function mountOverlay(): OverlayNodes {
 
   const exit = document.createElement('button');
   exit.type = 'button';
-  exit.title = '退出选取（Esc）';
+  exit.title = t('picker_exit_title');
   exit.textContent = '✕';
   exit.setAttribute(
     'style',
@@ -262,7 +286,8 @@ async function showHintOnce(toast: HTMLDivElement): Promise<void> {
   } catch {
     // Storage unavailable: show it this once and move on.
   }
-  toast.textContent = '点击元素选中 · Esc 退出 · Alt+Shift+N 随时开始';
+  const shortcut = await pickerShortcut();
+  toast.textContent = shortcut ? t('picker_toast_key', [shortcut]) : t('picker_toast');
   toast.style.display = 'flex';
   window.setTimeout(() => {
     toast.style.opacity = '0';
@@ -378,7 +403,7 @@ export function start(): void {
         | { ok?: boolean; capture?: { screenshot?: string | null }; warning?: string; error?: string }
         | undefined;
       shot = response?.capture?.screenshot ?? null;
-      if (!response?.ok) failure = response?.error ?? '捕获失败';
+      if (!response?.ok) failure = response?.error ?? t('card_capture_failed');
       else if (response?.warning) failure = response.warning;
     } catch (error) {
       failure = String(error);
@@ -599,36 +624,36 @@ function mountCard(input: CardInput): void {
   const card = document.createElement('div');
   card.className = 'card';
   card.setAttribute('role', 'dialog');
-  card.setAttribute('aria-label', 'nudge 批注');
+  card.setAttribute('aria-label', t('card_aria'));
   // Static template only: every capture value is written via textContent below.
   card.innerHTML = `
     <div class="head">
       <span class="brand"><span class="dot"></span>nudge</span>
-      <button class="close" type="button" aria-label="关闭">✕</button>
+      <button class="close" type="button" aria-label="${t('card_close')}">✕</button>
     </div>
     <div class="target"><code class="selector"></code><span class="tag"></span></div>
-    <div class="shot-wrap"><img class="shot" alt="元素所在页面截图" /></div>
-    <label class="field"><span>备注</span><textarea class="note" rows="2" placeholder="哪里不对、希望改成什么样"></textarea></label>
-    <label class="field"><span>验收</span><textarea class="acceptance" rows="2" placeholder="怎么算完成（选填）"></textarea></label>
-    <div class="field"><span>指派</span>
+    <div class="shot-wrap"><img class="shot" alt="${t('card_shot_alt')}" /></div>
+    <label class="field"><span>${t('card_note')}</span><textarea class="note" rows="2" placeholder="${t('card_note_ph')}"></textarea></label>
+    <label class="field"><span>${t('card_accept')}</span><textarea class="acceptance" rows="2" placeholder="${t('card_accept_ph')}"></textarea></label>
+    <div class="field"><span>${t('card_assignee')}</span>
       <div class="assignee">
         <button class="assignee-btn" type="button" aria-haspopup="listbox" aria-expanded="false">
-          <span class="assignee-value">不分配</span><span class="assignee-caret">▾</span>
+          <span class="assignee-value">${t('card_unassigned')}</span><span class="assignee-caret">▾</span>
         </button>
         <div class="assignee-menu" hidden>
-          <input class="assignee-search" type="text" placeholder="搜索名字或角色" autocomplete="off" spellcheck="false" />
-          <div class="assignee-list" role="listbox" aria-label="指派"></div>
+          <input class="assignee-search" type="text" placeholder="${t('card_search_ph')}" autocomplete="off" spellcheck="false" />
+          <div class="assignee-list" role="listbox" aria-label="${t('card_assignee')}"></div>
         </div>
       </div>
       <em class="assignee-hint"></em>
     </div>
     <div class="actions">
-      <button class="primary file" type="button">建卡</button>
-      <button class="ghost editor" type="button" title="打开标注编辑器画框、箭头、文字">标注</button>
-      <button class="ghost again" type="button">重选</button>
+      <button class="primary file" type="button">${t('card_file')}</button>
+      <button class="ghost editor" type="button" title="${t('card_annotate_title')}">${t('card_annotate')}</button>
+      <button class="ghost again" type="button">${t('card_again')}</button>
     </div>
     <div class="status" role="status"></div>
-    <div class="kbd">⌘/Ctrl + Enter 建卡 · Esc 关闭</div>
+    <div class="kbd">${t('card_kbd_hint')}</div>
   `;
 
   shadow.append(style, card);
@@ -663,14 +688,14 @@ function mountCard(input: CardInput): void {
   } else {
     shotWrap.remove();
   }
-  if (input.failure) setCardStatus(statusEl, `截图未完成：${input.failure}`, 'err');
+  if (input.failure) setCardStatus(statusEl, t('card_shot_failed', [input.failure]), 'err');
 
   // Restore an unsent draft only for the same element on the same page.
   if (draft.url === location.href && draft.selector === input.anchor.selector) {
     noteEl.value = draft.note;
     acceptanceEl.value = draft.acceptance;
     if (draft.note.trim() || draft.acceptance.trim()) {
-      setCardStatus(statusEl, '已恢复上次未提交的草稿');
+      setCardStatus(statusEl, t('card_draft_restored'));
     }
   }
 
@@ -695,7 +720,7 @@ function mountCard(input: CardInput): void {
     if (!visible.length) {
       const empty = document.createElement('div');
       empty.className = 'assignee-empty';
-      empty.textContent = participants.length ? '没有匹配的名字或角色' : '暂无可指派对象';
+      empty.textContent = participants.length ? t('card_no_match') : t('card_no_assignees');
       assigneeList.append(empty);
       return;
     }
@@ -785,12 +810,12 @@ function mountCard(input: CardInput): void {
     if (busy) return;
     const note = noteEl.value.trim();
     if (!note) {
-      setCardStatus(statusEl, '先写一句备注，agent 才知道要改什么', 'err');
+      setCardStatus(statusEl, t('card_pick_first'), 'err');
       noteEl.focus();
       return;
     }
     setBusy(true);
-    setCardStatus(statusEl, '建卡中…');
+    setCardStatus(statusEl, t('card_filing'));
     try {
       const result = (await chrome.runtime.sendMessage({
         type: 'nudge.file-card',
@@ -802,12 +827,15 @@ function mountCard(input: CardInput): void {
         draft.url = '';
         draft.selector = '';
         const id = result.id ? ` ${result.id}` : '';
-        const shot = result.shotPath ? ' · 截图已存 Downloads/nudge' : '';
-        setCardStatus(statusEl, `已创建${id}${shot}`.trim(), 'ok');
-        fileBtn.textContent = '再标一个';
+        setCardStatus(
+          statusEl,
+          result.shotPath ? t('card_created_shot', [id]) : t('card_created', [id]),
+          'ok',
+        );
+        fileBtn.textContent = t('card_file_again');
         setBusy(false);
       } else {
-        setCardStatus(statusEl, result?.error ?? '创建失败', 'err');
+        setCardStatus(statusEl, result?.error ?? t('card_failed'), 'err');
         setBusy(false);
       }
     } catch (error) {
@@ -927,7 +955,7 @@ function mountCard(input: CardInput): void {
   window.addEventListener('resize', closeMenu);
 
   window.addEventListener('keydown', onCardKey, true);
-  assigneeHint.textContent = '正在加载指派列表…';
+  assigneeHint.textContent = t('card_assignee_loading');
 
   noteEl.focus();
 
@@ -940,13 +968,13 @@ function mountCard(input: CardInput): void {
       if (result?.ok && Array.isArray(result.participants)) {
         participants = result.participants;
         assigneeHint.textContent = participants.length
-          ? `${participants.length} 个可选 · 点开可搜索`
-          : '暂无指派对象，不影响建卡';
+          ? t('card_count', [String(participants.length)])
+          : t('card_none');
       } else {
-        assigneeHint.textContent = result?.error ? '指派列表不可用，不影响建卡' : '';
+        assigneeHint.textContent = result?.error ? t('card_assignee_error') : '';
       }
     } catch {
-      assigneeHint.textContent = '指派列表不可用，不影响建卡';
+      assigneeHint.textContent = t('card_assignee_error');
     }
   })();
 }

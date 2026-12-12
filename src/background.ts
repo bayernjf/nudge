@@ -11,6 +11,7 @@
  * nudge is a filing front-end, not a tracker.
  */
 
+import { pickerShortcut, t } from './i18n.js';
 import {
   buildCreateCardBody,
   buildInlineCard,
@@ -49,6 +50,21 @@ async function activeTabId(): Promise<number | null> {
   return typeof tab?.id === 'number' ? tab.id : null;
 }
 
+/**
+ * Keep the toolbar tooltip honest: it names the shortcut that is actually
+ * bound right now. Users can rebind or unbind it at chrome://extensions/shortcuts,
+ * so the manifest default must never be the sole source of that string.
+ */
+async function syncActionTitle(): Promise<void> {
+  try {
+    const shortcut = await pickerShortcut();
+    const label = t('action_title');
+    await chrome.action.setTitle({ title: shortcut ? `nudge · ${label} (${shortcut})` : `nudge · ${label}` });
+  } catch {
+    // The tooltip is cosmetic; a failure here must not break the picker.
+  }
+}
+
 /** Flash the toolbar badge so a failed pick on an internal page is visible. */
 async function flashBadge(text: string, title: string): Promise<void> {
   try {
@@ -57,7 +73,7 @@ async function flashBadge(text: string, title: string): Promise<void> {
     await chrome.action.setTitle({ title });
     setTimeout(() => {
       void chrome.action.setBadgeText({ text: '' });
-      void chrome.action.setTitle({ title: 'nudge · 点击进入选取（Alt+Shift+N）' });
+      void syncActionTitle();
     }, 4000);
   } catch {
     // Badge is cosmetic; never let it break the picker path.
@@ -66,12 +82,12 @@ async function flashBadge(text: string, title: string): Promise<void> {
 
 async function pickOnActiveTab(): Promise<{ ok: boolean; error?: string }> {
   const tabId = await activeTabId();
-  if (tabId === null) return { ok: false, error: '没有可注入的标签页' };
+  if (tabId === null) return { ok: false, error: t('err_no_tab') };
   try {
     await startPicker(tabId);
     return { ok: true };
   } catch (error) {
-    await flashBadge('!', `nudge 无法在此页面运行：${String(error)}`);
+    await flashBadge('!', t('err_page', [String(error)]));
     return { ok: false, error: String(error) };
   }
 }
@@ -79,11 +95,15 @@ async function pickOnActiveTab(): Promise<{ ok: boolean; error?: string }> {
 // Toolbar click used to open the popup. It now goes straight into the picker:
 // one less layer between the user and the element they want to flag.
 chrome.action.onClicked.addListener(() => {
+  // Refresh the tooltip first: the worker may have restarted since the last
+  // sync, and a restarted worker falls back to the manifest title.
+  void syncActionTitle();
   void pickOnActiveTab();
 });
 
 chrome.commands.onCommand.addListener((command) => {
   if (command !== 'start-picker') return;
+  void syncActionTitle();
   void pickOnActiveTab();
 });
 
@@ -91,24 +111,30 @@ function createMenus(): void {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: 'nudge.pick',
-      title: '用 nudge 批注此元素',
+      title: t('menu_pick'),
       contexts: ['all'],
     });
     chrome.contextMenus.create({
       id: 'nudge.editor',
-      title: '打开 nudge 批注编辑器',
+      title: t('menu_editor'),
       contexts: ['action'],
     });
     chrome.contextMenus.create({
       id: 'nudge.settings',
-      title: 'nudge 设置…',
+      title: t('menu_settings'),
       contexts: ['action'],
     });
   });
 }
 
-chrome.runtime.onInstalled.addListener(createMenus);
-chrome.runtime.onStartup.addListener(createMenus);
+chrome.runtime.onInstalled.addListener(() => {
+  createMenus();
+  void syncActionTitle();
+});
+chrome.runtime.onStartup.addListener(() => {
+  createMenus();
+  void syncActionTitle();
+});
 
 chrome.contextMenus.onClicked.addListener((info) => {
   if (info.menuItemId === 'nudge.pick') {
@@ -135,6 +161,11 @@ interface ListParticipantsMessage {
 
 interface StartPickerMessage {
   type: 'nudge.start-picker';
+}
+
+/** The content script has no chrome.commands, so it asks the worker. */
+interface GetShortcutMessage {
+  type: 'nudge.get-shortcut';
 }
 
 interface Anchor {
@@ -178,6 +209,7 @@ type IncomingMessage =
   | CreateCardMessage
   | ListParticipantsMessage
   | StartPickerMessage
+  | GetShortcutMessage
   | CaptureMessage
   | FileCardMessage
   | OpenEditorMessage
@@ -193,7 +225,7 @@ interface ParticipantsResult {
 async function listParticipants(): Promise<ParticipantsResult> {
   const settings = await loadSettings();
   if (!settings.zeusToken) {
-    return { ok: false, error: '未配置 zeus token，请先在扩展设置里填写' };
+    return { ok: false, error: t('err_no_token') };
   }
 
   let response: Response;
@@ -202,12 +234,12 @@ async function listParticipants(): Promise<ParticipantsResult> {
       headers: { authorization: `Bearer ${settings.zeusToken}` },
     });
   } catch (error) {
-    return { ok: false, error: `连不上 zeus：${String(error)}` };
+    return { ok: false, error: t('err_unreachable', [String(error)]) };
   }
 
   if (!response.ok) {
     const text = await response.text().catch(() => '');
-    return { ok: false, error: `zeus 返回 ${response.status}：${text.slice(0, 300)}` };
+    return { ok: false, error: t('err_http', [String(response.status), text.slice(0, 300)]) };
   }
 
   const data = (await response.json()) as { participants?: unknown };
@@ -218,7 +250,7 @@ async function listParticipants(): Promise<ParticipantsResult> {
 async function createCard(payload: CardPayload): Promise<{ ok: boolean; id?: string; error?: string }> {
   const settings = await loadSettings();
   if (!settings.zeusToken) {
-    return { ok: false, error: '未配置 zeus token，请先在扩展设置里填写' };
+    return { ok: false, error: t('err_no_token') };
   }
 
   // zeus whitelists the fields it keeps; repo and the screenshot path travel
@@ -236,12 +268,12 @@ async function createCard(payload: CardPayload): Promise<{ ok: boolean; id?: str
       body: JSON.stringify(body),
     });
   } catch (error) {
-    return { ok: false, error: `连不上 zeus：${String(error)}` };
+    return { ok: false, error: t('err_unreachable', [String(error)]) };
   }
 
   if (!response.ok) {
     const text = await response.text().catch(() => '');
-    return { ok: false, error: `zeus 返回 ${response.status}：${text.slice(0, 300)}` };
+    return { ok: false, error: t('err_http', [String(response.status), text.slice(0, 300)]) };
   }
 
   const created = (await response.json()) as { id?: string };
@@ -284,7 +316,7 @@ async function fileCardFromLastCapture(input: FileCardMessage['payload']): Promi
   shotPath?: string | null;
 }> {
   const capture = await loadCapture();
-  if (!capture) return { ok: false, error: '还没有捕获，先点一个元素' };
+  if (!capture) return { ok: false, error: t('err_no_capture') };
 
   // Keep the typed text on the capture so "在编辑器中微调" opens with it.
   await saveCapture({ ...capture, note: input.note, acceptance: input.acceptance });
@@ -304,6 +336,13 @@ async function fileCardFromLastCapture(input: FileCardMessage['payload']): Promi
 }
 
 chrome.runtime.onMessage.addListener((message: IncomingMessage, _sender, sendResponse) => {
+  if (message?.type === 'nudge.get-shortcut') {
+    void (async () => {
+      sendResponse({ shortcut: await pickerShortcut() });
+    })();
+    return true;
+  }
+
   if (message?.type === 'nudge.start-picker') {
     void (async () => {
       sendResponse(await pickOnActiveTab());
@@ -324,7 +363,7 @@ chrome.runtime.onMessage.addListener((message: IncomingMessage, _sender, sendRes
             screenshot = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' });
           }
         } catch (error) {
-          warning = `截图失败：${String(error)}`;
+          warning = t('err_shot', [String(error)]);
         }
         const capture: Capture = {
           anchor: message.payload.anchor,

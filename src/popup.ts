@@ -16,6 +16,7 @@ import {
   type Capture,
   type Settings,
 } from './capture.js';
+import { applyI18n, pickerShortcut, t } from './i18n.js';
 
 function el<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
@@ -36,6 +37,7 @@ const nodes = {
   sourceRow: el<HTMLElement>('sourceRow'),
   source: el<HTMLElement>('source'),
   page: el<HTMLElement>('page'),
+  howto: el<HTMLElement>('howto'),
   status: el<HTMLElement>('status'),
   zeusBaseUrl: el<HTMLInputElement>('zeusBaseUrl'),
   zeusToken: el<HTMLInputElement>('zeusToken'),
@@ -67,7 +69,8 @@ function render(capture: Capture | null): void {
     nodes.shotRow.hidden = false;
     nodes.thumb.src = capture.screenshot;
     const count = capture.annotations.length;
-    nodes.shotMeta.textContent = count > 0 ? `已标注 ${count} 处 · 点上面按钮继续编辑` : '还没有标注';
+    nodes.shotMeta.textContent =
+      count > 0 ? t('popup_annotated', [String(count)]) : t('popup_no_annotation');
   } else {
     nodes.shotRow.hidden = true;
   }
@@ -107,7 +110,7 @@ nodes.saveSettings.addEventListener('click', () => {
     autoOpenBoard: nodes.autoOpenBoard.checked,
     autoOpenEditor: nodes.autoOpenEditor.checked,
   };
-  void saveSettings(next).then(() => setStatus('设置已保存', 'ok'));
+  void saveSettings(next).then(() => setStatus(t('popup_saved'), 'ok'));
 });
 
 chrome.storage.onChanged.addListener((changes, area) => {
@@ -115,6 +118,31 @@ chrome.storage.onChanged.addListener((changes, area) => {
   void loadCapture().then(render);
 });
 
-void load();
+/**
+ * Render the "how to start" line with the live shortcut.
+ *
+ * The sentence is a single translated string with a placeholder; splitting on
+ * it lets the key cap keep its own styling without trusting innerHTML.
+ */
+function renderHowto(shortcut: string): void {
+  nodes.howto.textContent = '';
+  if (!shortcut) {
+    nodes.howto.textContent = t('popup_howto_nokey');
+    return;
+  }
+  const [before = '', after = ''] = t('popup_howto', ['\u0001']).split('\u0001');
+  nodes.howto.append(document.createTextNode(before));
+  const kbd = document.createElement('kbd');
+  kbd.textContent = shortcut;
+  nodes.howto.append(kbd, document.createTextNode(after));
+}
+
+async function init(): Promise<void> {
+  applyI18n();
+  await load();
+  renderHowto(await pickerShortcut());
+}
+
+void init();
 
 export {};
