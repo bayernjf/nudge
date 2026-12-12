@@ -52,8 +52,12 @@ const nodes = {
   page: el<HTMLElement>('page'),
   note: el<HTMLTextAreaElement>('note'),
   acceptance: el<HTMLTextAreaElement>('acceptance'),
-  assignee: el<HTMLSelectElement>('assignee'),
+  assigneeBtn: el<HTMLButtonElement>('assigneeBtn'),
+  assigneeValue: el<HTMLElement>('assigneeValue'),
   assigneeHint: el<HTMLElement>('assigneeHint'),
+  assigneeMenu: el<HTMLElement>('assigneeMenu'),
+  assigneeSearch: el<HTMLInputElement>('assigneeSearch'),
+  assigneeList: el<HTMLElement>('assigneeList'),
   file: el<HTMLButtonElement>('file'),
   status: el<HTMLElement>('status'),
   undo: el<HTMLButtonElement>('undo'),
@@ -700,10 +704,184 @@ document.addEventListener('keydown', (event) => {
 // --- Assignee ----------------------------------------------------------------
 
 let participants: ParticipantRef[] = [];
+let pickedAssignee: ParticipantRef | null = null;
+let visibleParticipants: ParticipantRef[] = [];
+/** Row index inside the rendered list, counting the "Unassigned" row when present. */
+let activeRow = 0;
 
-function participantKey(participant: ParticipantRef): string {
-  return `${participant.type}:${participant.id}`;
+function assigneeLabel(participant: ParticipantRef): string {
+  return `${participant.name}（${participant.type}）`;
 }
+
+/**
+ * The list opens with an "Unassigned" row so the choice can be undone, then one
+ * row per participant. The search term hides that row, so every index below is
+ * expressed as a row offset rather than a participant index.
+ */
+function renderOptions(): void {
+  const term = nodes.assigneeSearch.value.trim().toLowerCase();
+  visibleParticipants = term
+    ? participants.filter((participant) =>
+        `${participant.name} ${participant.type}`.toLowerCase().includes(term),
+      )
+    : participants.slice();
+  const offset = term ? 0 : 1;
+  activeRow = Math.max(0, Math.min(activeRow, visibleParticipants.length + offset - 1));
+  nodes.assigneeList.textContent = '';
+
+  if (!term) {
+    const none = document.createElement('button');
+    none.type = 'button';
+    none.className = 'assignee-option' + (activeRow === 0 ? ' active' : '');
+    none.dataset.none = '1';
+    none.setAttribute('role', 'option');
+    none.setAttribute('aria-selected', String(pickedAssignee === null));
+    const noneMark = document.createElement('span');
+    noneMark.className = 'assignee-mark';
+    noneMark.textContent = '✓';
+    const noneName = document.createElement('span');
+    noneName.className = 'assignee-name';
+    noneName.textContent = t('editor_unassigned');
+    none.append(noneMark, noneName);
+    nodes.assigneeList.append(none);
+  }
+
+  if (!visibleParticipants.length) {
+    const empty = document.createElement('div');
+    empty.className = 'assignee-empty';
+    empty.textContent = participants.length ? t('card_no_match') : t('card_no_assignees');
+    nodes.assigneeList.append(empty);
+    return;
+  }
+
+  visibleParticipants.forEach((participant, index) => {
+    const option = document.createElement('button');
+    option.type = 'button';
+    option.className = 'assignee-option' + (index + offset === activeRow ? ' active' : '');
+    option.dataset.index = String(index);
+    option.setAttribute('role', 'option');
+    option.setAttribute('aria-selected', String(participant === pickedAssignee));
+    const mark = document.createElement('span');
+    mark.className = 'assignee-mark';
+    mark.textContent = '✓';
+    const name = document.createElement('span');
+    name.className = 'assignee-name';
+    name.textContent = assigneeLabel(participant);
+    option.append(mark, name);
+    nodes.assigneeList.append(option);
+  });
+}
+
+/** The menu is fixed: the side panel scrolls and would clip an absolute layer. */
+function positionMenu(): void {
+  const rect = nodes.assigneeBtn.getBoundingClientRect();
+  const width = Math.min(Math.max(rect.width, 220), window.innerWidth - 16);
+  nodes.assigneeMenu.style.width = `${width}px`;
+  nodes.assigneeMenu.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))}px`;
+  const below = window.innerHeight - rect.bottom - 12;
+  const above = rect.top - 12;
+  nodes.assigneeMenu.style.maxHeight = `${Math.max(140, Math.min(252, Math.max(below, above)))}px`;
+  if (below >= 150 || below >= above) {
+    nodes.assigneeMenu.style.top = `${rect.bottom + 6}px`;
+    nodes.assigneeMenu.style.bottom = '';
+  } else {
+    nodes.assigneeMenu.style.top = '';
+    nodes.assigneeMenu.style.bottom = `${window.innerHeight - rect.top + 6}px`;
+  }
+}
+
+/** Keeps the keyboard row visible; the menu caps at 252px, so long lists scroll. */
+function scrollActiveIntoView(): void {
+  const row = nodes.assigneeList.querySelector('.assignee-option.active') as HTMLElement | null;
+  row?.scrollIntoView({ block: 'nearest' });
+}
+
+function openMenu(): void {
+  if (nodes.assigneeMenu.hidden === false) return;
+  nodes.assigneeSearch.value = '';
+  activeRow = pickedAssignee ? Math.max(1, 1 + participants.indexOf(pickedAssignee)) : 0;
+  renderOptions();
+  nodes.assigneeMenu.hidden = false;
+  nodes.assigneeBtn.setAttribute('aria-expanded', 'true');
+  positionMenu();
+  nodes.assigneeSearch.focus();
+  nodes.assigneeSearch.select();
+  scrollActiveIntoView();
+}
+
+function closeMenu(): void {
+  if (nodes.assigneeMenu.hidden) return;
+  nodes.assigneeMenu.hidden = true;
+  nodes.assigneeBtn.setAttribute('aria-expanded', 'false');
+}
+
+function pick(participant: ParticipantRef | null): void {
+  pickedAssignee = participant;
+  nodes.assigneeValue.textContent = participant ? assigneeLabel(participant) : t('editor_unassigned');
+  closeMenu();
+  nodes.assigneeBtn.focus();
+}
+
+nodes.assigneeBtn.addEventListener('click', () => {
+  if (nodes.assigneeMenu.hidden) openMenu();
+  else closeMenu();
+});
+
+nodes.assigneeSearch.addEventListener('input', () => {
+  activeRow = 0;
+  renderOptions();
+});
+
+nodes.assigneeSearch.addEventListener('keydown', (event) => {
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    const noneCount = nodes.assigneeSearch.value.trim() ? 0 : 1;
+    const rowCount = visibleParticipants.length + noneCount;
+    if (!rowCount) return;
+    const step = event.key === 'ArrowDown' ? 1 : -1;
+    activeRow = (activeRow + step + rowCount) % rowCount;
+    renderOptions();
+    scrollActiveIntoView();
+    return;
+  }
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    const noneCount = nodes.assigneeSearch.value.trim() ? 0 : 1;
+    if (noneCount && activeRow === 0) {
+      pick(null);
+      return;
+    }
+    const participant = visibleParticipants[activeRow - noneCount];
+    if (participant) pick(participant);
+    return;
+  }
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    event.stopPropagation();
+    closeMenu();
+    nodes.assigneeBtn.focus();
+  }
+});
+
+nodes.assigneeList.addEventListener('click', (event) => {
+  const option = (event.target as Element | null)?.closest('.assignee-option') as HTMLElement | null;
+  if (!option) return;
+  if (option.dataset.none) {
+    pick(null);
+    return;
+  }
+  const participant = visibleParticipants[Number(option.dataset.index)];
+  if (participant) pick(participant);
+});
+
+document.addEventListener('click', (event) => {
+  if (nodes.assigneeMenu.hidden) return;
+  if ((event.target as Element | null)?.closest('.assignee')) return;
+  closeMenu();
+});
+
+window.addEventListener('resize', closeMenu);
+document.querySelector('.side')?.addEventListener('scroll', closeMenu, { passive: true });
 
 /**
  * Roster comes from zeus. A failure is surfaced next to the dropdown but never
@@ -715,6 +893,7 @@ async function loadParticipants(): Promise<void> {
     participants = [];
     hint.textContent = message;
     hint.dataset.state = 'err';
+    renderOptions();
   };
 
   try {
@@ -726,16 +905,11 @@ async function loadParticipants(): Promise<void> {
       return;
     }
     participants = result.participants ?? [];
+    renderOptions();
     if (participants.length === 0) {
       hint.textContent = t('editor_no_participants');
       hint.dataset.state = 'ok';
       return;
-    }
-    for (const participant of participants) {
-      const option = document.createElement('option');
-      option.value = participantKey(participant);
-      option.textContent = `${participant.name}（${participant.type}）`;
-      nodes.assignee.append(option);
     }
     hint.textContent = t('editor_count', [String(participants.length)]);
     hint.dataset.state = 'ok';
@@ -745,8 +919,7 @@ async function loadParticipants(): Promise<void> {
 }
 
 function selectedAssignee(): ParticipantRef | null {
-  const key = nodes.assignee.value;
-  return participants.find((participant) => participantKey(participant) === key) ?? null;
+  return pickedAssignee;
 }
 
 /**
