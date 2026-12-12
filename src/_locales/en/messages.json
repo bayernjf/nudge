@@ -183,10 +183,10 @@
     "message": "Hide the side panel and fill the window   F"
   },
   "editor_empty": {
-    "message": "No screenshot yet. Pick an element with the nudge toolbar icon ($1), then come back."
+    "message": "No screenshot yet. Pick an element on any page with the nudge toolbar icon ($1), then come back."
   },
   "editor_empty_nokey": {
-    "message": "No screenshot yet. Pick an element with the nudge toolbar icon, then come back."
+    "message": "No screenshot yet. Pick an element on any page with the nudge toolbar icon, then come back."
   },
   "label_selector": {
     "message": "Element"

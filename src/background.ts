@@ -15,6 +15,8 @@ import { pickerShortcut, t } from './i18n.js';
 import {
   buildCreateCardBody,
   buildInlineCard,
+  CAPTURE_KEY,
+  isResumableCapture,
   loadCapture,
   loadSettings,
   saveCapture,
@@ -107,6 +109,27 @@ chrome.commands.onCommand.addListener((command) => {
   void pickOnActiveTab();
 });
 
+const EDITOR_MENU_ID = 'nudge.editor';
+/** Last value pushed to `contextMenus.update`, so per-keystroke saves stay free. */
+let editorMenuEnabled: boolean | null = null;
+
+/**
+ * "Resume last annotation" is only honest when there is something to resume.
+ * On a fresh install the entry stays visible but disabled, which explains the
+ * feature without opening an editor that has no capture behind it.
+ */
+async function syncEditorMenu(): Promise<void> {
+  const stored = (await chrome.storage.local.get(CAPTURE_KEY)) as Record<string, unknown>;
+  const enabled = isResumableCapture(stored[CAPTURE_KEY]);
+  if (enabled === editorMenuEnabled) return;
+  try {
+    await chrome.contextMenus.update(EDITOR_MENU_ID, { enabled });
+    editorMenuEnabled = enabled;
+  } catch {
+    // The menu is recreated on the next worker start; it will sync then.
+  }
+}
+
 function createMenus(): void {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
@@ -115,17 +138,27 @@ function createMenus(): void {
       contexts: ['all'],
     });
     chrome.contextMenus.create({
-      id: 'nudge.editor',
+      id: EDITOR_MENU_ID,
       title: t('menu_editor'),
       contexts: ['action'],
+      enabled: false,
     });
-    chrome.contextMenus.create({
-      id: 'nudge.settings',
-      title: t('menu_settings'),
-      contexts: ['action'],
-    });
+    chrome.contextMenus.create(
+      {
+        id: 'nudge.settings',
+        title: t('menu_settings'),
+        contexts: ['action'],
+      },
+      () => {
+        void syncEditorMenu();
+      },
+    );
   });
 }
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes[CAPTURE_KEY]) void syncEditorMenu();
+});
 
 const EDITOR_SOURCE_KEY = 'nudge.editorSource';
 
@@ -196,7 +229,7 @@ chrome.contextMenus.onClicked.addListener((info) => {
     void pickOnActiveTab();
     return;
   }
-  if (info.menuItemId === 'nudge.editor') {
+  if (info.menuItemId === EDITOR_MENU_ID) {
     const sourceTab = (info as { tab?: chrome.tabs.Tab }).tab;
     void openEditorTab(sourceTab?.id);
     return;

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildDescription, boardUrl, shotFileName, titleFor } from '../dist/capture.js';
+import { buildDescription, boardUrl, isResumableCapture, shotFileName, titleFor } from '../dist/capture.js';
 
 function fakeCapture(overrides = {}) {
   return {
@@ -95,4 +95,13 @@ test('titleFor falls back to element text, then selector', () => {
   const bare = fakeCapture();
   bare.anchor.text = '';
   assert.equal(titleFor(bare, ''), '#header-search-input');
+});
+
+test('isResumableCapture keeps the resume entry honest', () => {
+  assert.equal(isResumableCapture(null), false);
+  assert.equal(isResumableCapture(undefined), false);
+  assert.equal(isResumableCapture({}), false);
+  assert.equal(isResumableCapture({ anchor: fakeCapture().anchor }), false);
+  assert.equal(isResumableCapture({ page: fakeCapture().page }), false);
+  assert.equal(isResumableCapture(fakeCapture()), true);
 });

@@ -183,10 +183,10 @@
     "message": "隐藏右侧栏，画布铺满   F"
   },
   "editor_empty": {
-    "message": "还没有截图。点工具栏的 nudge 图标（或 $1）选中页面元素，再回到这里。"
+    "message": "还没有截图。在任意网页上用 nudge 图标（或 $1）选中元素，再回到这里。"
   },
   "editor_empty_nokey": {
-    "message": "还没有截图。点工具栏的 nudge 图标选中页面元素，再回到这里。"
+    "message": "还没有截图。在任意网页上用 nudge 图标选中元素，再回到这里。"
   },
   "label_selector": {
     "message": "元素"
