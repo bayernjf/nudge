@@ -467,13 +467,6 @@ const CARD_CSS = `
   to { opacity: 1; transform: none; }
 }
 .head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 8px; }
-.head-actions { display: flex; align-items: center; gap: 6px; }
-button.editor {
-  appearance: none; background: transparent; border: 1px solid rgba(148, 163, 184, .24); color: #cbd5e1;
-  font: 600 10.5px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
-  padding: 5px 8px; border-radius: 7px; cursor: pointer;
-}
-button.editor:hover { background: rgba(148, 163, 184, .12); color: #f8fafc; }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 12px; letter-spacing: .02em; color: #f8fafc; }
 .dot { width: 7px; height: 7px; border-radius: 99px; background: #60a5fa; box-shadow: 0 0 0 3px rgba(96, 165, 250, .16); }
 .close {
@@ -510,7 +503,8 @@ textarea:focus, select:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba
 textarea::placeholder { color: #64748b; }
 select { appearance: none; cursor: pointer; }
 .assignee-hint { display: block; font-style: normal; font-size: 10.5px; color: #64748b; margin-top: 4px; }
-.actions { display: flex; gap: 8px; padding: 2px 14px 12px; }
+.actions { display: flex; align-items: stretch; gap: 8px; padding: 2px 14px 12px; }
+.actions button { white-space: nowrap; }
 button.primary, button.ghost {
   font: 600 12px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
   border-radius: 9px; padding: 9px 12px; cursor: pointer; border: 1px solid transparent;
@@ -560,10 +554,7 @@ function mountCard(input: CardInput): void {
   card.innerHTML = `
     <div class="head">
       <span class="brand"><span class="dot"></span>nudge</span>
-      <span class="head-actions">
-        <button class="editor" type="button" title="在编辑器里精细调整">编辑器</button>
-        <button class="close" type="button" aria-label="关闭">✕</button>
-      </span>
+      <button class="close" type="button" aria-label="关闭">✕</button>
     </div>
     <div class="target"><code class="selector"></code><span class="tag"></span></div>
     <div class="shot-wrap"><img class="shot" alt="元素所在页面截图" /></div>
@@ -573,6 +564,7 @@ function mountCard(input: CardInput): void {
     <div class="actions">
       <button class="primary file" type="button">建卡</button>
       <button class="ghost again" type="button">继续选取</button>
+      <button class="ghost editor" type="button" title="在编辑器里精细调整">编辑</button>
     </div>
     <div class="status" role="status"></div>
     <div class="kbd">⌘/Ctrl + Enter 建卡 · Esc 关闭</div>
