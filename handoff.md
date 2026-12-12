@@ -45,6 +45,7 @@
 | ND-34 | 写盘失败会"回滚"编辑 | done | p1 | self | 关闭编辑器时 `persistDraft` 静默吞掉写盘错误，`syncSourcePage()` 仍把 storage 里的**旧** capture 推回卡片，用户看到的是"我改的被改回去了"。改为 `persistDraft` 返回是否写入成功，失败时**不关闭**并在状态栏红字提示「保存失败，草稿没写进浏览器存储。请先复制内容，再关闭。」；manifest 补 `unlimitedStorage`（整页 PNG 以 data URL 存在 `storage.local`，默认 10MB 配额在 4K @2x 可达）。Playwright 用 reject 的 `storage.set` 模拟配额：tab 不关、文案正确、输入内容保留；正常关闭仍回填 | `src/editor.ts`、`src/manifest.json`、`src/_locales/*` | 2026-12-13 |
 | ND-35 | 首次安装不引导配置 | done | p2 | self | `DEFAULTS.zeusToken` 为空，`onInstalled` 只建菜单，首次建卡必得 401 且错误是原始文本。改为 `details.reason === "install"` 且 token 为空时 `openOptionsPage()`；更新安装不打扰 | `src/background.ts` | 2026-12-13 |
 | ND-36 | 主世界探针重复注入 | done | p3 | self | `executeScript` 每次选取都重跑 `injected-main.js`，每次都 `addEventListener("message")`，同页选 N 次就有 N 个 listener。加 `window.__nudgeProbe` 每页一次；Playwright 连注两次后断言标记为 true | `src/injected-main.js` | 2026-12-13 |
+| ND-37 | 卡片上选仓库 + 常用仓库置顶 | done | p1 | self | 原来只有一个「默认 repo」文本框，改仓必须中途去设置页。改为 `Settings.repos` 列表：`repos[0]` 即默认，卡片与编辑器各挂一个仓库下拉（复用 `assignee-combo`，不新造组件），选另一项就把它置顶，留空回落 `repos[0]`，「最近用的」和「默认」永不打架；`normalizeRepos`/`promoteRepo` 放 `capture.ts` 两个宿主共用。顺带修扩展加载失败的真因：manifest 引用了 `icons/icon-{16,32,48,128}.png` 而目录是空的，Chrome 直接拒绝加载、service worker 根本不启动，补四尺寸 PNG 后 Playwright 才跑得起来。Playwright：卡片默认显示 zeus → 展开见「用默认仓库 / zeus / bayjf」→ 选 bayjf 后按钮变 bayjf、`storage.repos[0]` 同步为 bayjf；`npm test` 41/41 | `src/{capture,background,content,editor,popup,manifest}.ts/.json`、`src/icons/`、`scripts/build.mjs`、`tests/capture.test.js` | 2026-12-13 |
 <!-- /tier:todos -->
 
 ## 当前状态
@@ -77,7 +78,7 @@
 - 建卡请求（`POST /api/v1/board/tasks`，status 固定 `backlog`）；body 由 `capture.ts` 的 `buildCreateCardBody()` 生成，字段白名单有测试守护
 - 建卡成功后自动打开看板：`capture.ts` 的 `boardUrl()` 拼 `{zeusBaseUrl}/board`，editor 在 201 之后才开新标签；`autoOpenBoard` 默认开，popup 可关
 - 指派：editor 侧栏从 `GET /api/v1/board/participants` 拉 agent / role 列表，选填，留空即「不分配」；失败只在字段旁标红，不阻塞建卡
-- 连接设置（zeus 地址 / token / 默认 repo / 建卡后打开看板）持久化到 `chrome.storage.local`
+- 连接设置（zeus 地址 / token / 常用仓库列表 / 建卡后打开看板）持久化到 `chrome.storage.local`；仓库列表第一行即默认，卡片与编辑器都可改选，改选会置顶
 
 未实现 / 待复验：
 
@@ -109,6 +110,10 @@ curl -X DELETE .../api/v1/board/tasks/b-0xx
 ### 为什么不用 artifact 上传
 
 zeus 只有两个 **GET** artifacts 路由（`server.ts:3588`/`3590`，数据源 `gateReportsForCard`），没有上传端点；建卡路由只挑白名单字段，`repo`、`screenshot` 等多余字段被静默忽略（实测不会 400）。因此合成图无法随请求进 board，A 方案（本地落盘 + description 带路径）是改动面最小的通路：agent 在同一台机器上可直接读该路径。若将来要图卡绑定，需在 zeus 侧新增上传端点，属跨仓改动。
+
+### 仓库选择为什么还差一步
+
+卡片和编辑器都能选仓库了（ND-37），但 `body.repo` 现在到 zeus 就断：`createBoardTaskRoute()`（`zeus/src/http/board-v1.ts:65`）只挑 `title/description/acceptance/status/assignee/origin/dependsOn`，多传的 `repo` 被静默丢弃；`BoardTask`（`zeus/src/board/model.ts:47`）也没有 repo 字段，真正决定仓库的是运行参数 `options.repo`（`zeus/src/board/exec.ts:113`，不填不让跑）。所以当前 repo 只以显示名进了 description，agent 仍要靠人在运行对话框里手填。要让「卡片上选的仓库」直接生效，需在 zeus 侧加：`BoardTask.repo`、`CreateBoardTaskInput.repo`、board-v1 白名单、`board-page.ts:509` 的运行默认值。属跨仓改动，按 zeus 仓规则不 push。
 
 ### 联调前置（2026-12-12 逐条核实）
 
