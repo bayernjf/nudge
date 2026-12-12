@@ -504,15 +504,54 @@ const CARD_CSS = `
 }
 .field { display: block; padding: 0 14px 10px; }
 .field > span { display: block; font-size: 11px; color: #94a3b8; margin-bottom: 5px; letter-spacing: .02em; }
-textarea, select {
+textarea {
   display: block; width: 100%; border: 1px solid rgba(148, 163, 184, .22); background: rgba(2, 6, 23, .55);
   color: #e2e8f0; border-radius: 9px; padding: 8px 10px;
   font: 12.5px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
   outline: none; resize: vertical;
 }
-textarea:focus, select:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, .18); }
+textarea:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, .18); }
 textarea::placeholder { color: #64748b; }
-select { appearance: none; cursor: pointer; }
+.assignee { position: relative; }
+.assignee-btn {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%;
+  border: 1px solid rgba(148, 163, 184, .22); background: rgba(2, 6, 23, .55);
+  color: #e2e8f0; border-radius: 9px; padding: 8px 10px;
+  font: 12.5px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+  text-align: left; cursor: pointer;
+}
+.assignee-btn:hover { border-color: rgba(148, 163, 184, .38); }
+.assignee-btn:focus-visible { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, .18); outline: none; }
+.assignee-btn[aria-expanded="true"] { border-color: #3b82f6; }
+.assignee-value { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.assignee-caret { flex: none; color: #64748b; font-size: 9px; }
+.assignee-menu {
+  position: fixed; z-index: 2147483647; display: flex; flex-direction: column; gap: 6px;
+  padding: 8px; border-radius: 10px; border: 1px solid rgba(148, 163, 184, .24);
+  background: #0b0e13; box-shadow: 0 18px 40px rgba(0, 0, 0, .55);
+}
+.assignee-menu[hidden] { display: none !important; }
+.assignee-search {
+  width: 100%; border: 1px solid rgba(148, 163, 184, .22); background: rgba(2, 6, 23, .75);
+  color: #e2e8f0; border-radius: 7px; padding: 6px 9px;
+  font: 11.5px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif; outline: none;
+}
+.assignee-search:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, .18); }
+.assignee-search::placeholder { color: #64748b; }
+.assignee-list { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; min-height: 0; }
+.assignee-list::-webkit-scrollbar { width: 8px; }
+.assignee-list::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, .28); border-radius: 99px; }
+.assignee-option {
+  display: flex; align-items: center; gap: 6px; width: 100%; padding: 7px 8px;
+  border: 0; border-radius: 7px; background: transparent; color: #cbd5e1;
+  font: 11.5px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+  text-align: left; cursor: pointer;
+}
+.assignee-option:hover, .assignee-option.active { background: rgba(148, 163, 184, .12); color: #f8fafc; }
+.assignee-option[aria-selected="true"] { color: #f8fafc; }
+.assignee-mark { flex: none; width: 12px; color: #60a5fa; visibility: hidden; }
+.assignee-option[aria-selected="true"] .assignee-mark { visibility: visible; }
+.assignee-empty { padding: 6px 8px; font-size: 11px; color: #64748b; }
 .assignee-hint { display: block; font-style: normal; font-size: 10.5px; color: #64748b; margin-top: 4px; }
 .actions { display: flex; align-items: stretch; gap: 8px; padding: 2px 14px 12px; }
 .actions button { flex: 1 1 0; min-width: 0; white-space: nowrap; text-align: center; }
@@ -572,7 +611,18 @@ function mountCard(input: CardInput): void {
     <div class="shot-wrap"><img class="shot" alt="元素所在页面截图" /></div>
     <label class="field"><span>备注</span><textarea class="note" rows="2" placeholder="哪里不对、希望改成什么样"></textarea></label>
     <label class="field"><span>验收</span><textarea class="acceptance" rows="2" placeholder="怎么算完成（选填）"></textarea></label>
-    <label class="field"><span>指派</span><select class="assignee"><option value="">不分配</option></select><em class="assignee-hint"></em></label>
+    <div class="field"><span>指派</span>
+      <div class="assignee">
+        <button class="assignee-btn" type="button" aria-haspopup="listbox" aria-expanded="false">
+          <span class="assignee-value">不分配</span><span class="assignee-caret">▾</span>
+        </button>
+        <div class="assignee-menu" hidden>
+          <input class="assignee-search" type="text" placeholder="搜索名字或角色" autocomplete="off" spellcheck="false" />
+          <div class="assignee-list" role="listbox" aria-label="指派"></div>
+        </div>
+      </div>
+      <em class="assignee-hint"></em>
+    </div>
     <div class="actions">
       <button class="primary file short" type="button">建卡</button>
       <button class="ghost editor short" type="button" title="打开标注编辑器画框、箭头、文字">标注</button>
@@ -593,7 +643,11 @@ function mountCard(input: CardInput): void {
   const shotEl = query<HTMLImageElement>('.shot');
   const noteEl = query<HTMLTextAreaElement>('.note');
   const acceptanceEl = query<HTMLTextAreaElement>('.acceptance');
-  const assigneeEl = query<HTMLSelectElement>('.assignee');
+  const assigneeBtn = query<HTMLButtonElement>('.assignee-btn');
+  const assigneeValue = query<HTMLElement>('.assignee-value');
+  const assigneeMenu = query<HTMLDivElement>('.assignee-menu');
+  const assigneeSearch = query<HTMLInputElement>('.assignee-search');
+  const assigneeList = query<HTMLDivElement>('.assignee-list');
   const assigneeHint = query<HTMLElement>('.assignee-hint');
   const fileBtn = query<HTMLButtonElement>('.file');
   const editorBtn = query<HTMLButtonElement>('.editor');
@@ -622,12 +676,90 @@ function mountCard(input: CardInput): void {
   }
 
   let participants: Participant[] = [];
+  let visible: Participant[] = [];
+  let picked: Participant | null = null;
+  let activeOption = 0;
   let filed = false;
   let busy = false;
 
+  const labelOf = (participant: Participant): string => `${participant.name}（${participant.type}）`;
+
+  function renderOptions(): void {
+    const term = assigneeSearch.value.trim().toLowerCase();
+    visible = term
+      ? participants.filter((participant) =>
+          `${participant.name} ${participant.type}`.toLowerCase().includes(term),
+        )
+      : participants.slice();
+    activeOption = Math.max(0, Math.min(activeOption, visible.length - 1));
+    assigneeList.textContent = '';
+    if (!visible.length) {
+      const empty = document.createElement('div');
+      empty.className = 'assignee-empty';
+      empty.textContent = participants.length ? '没有匹配的名字或角色' : '暂无可指派对象';
+      assigneeList.append(empty);
+      return;
+    }
+    visible.forEach((participant, index) => {
+      const option = document.createElement('button');
+      option.type = 'button';
+      option.className = 'assignee-option' + (index === activeOption ? ' active' : '');
+      option.dataset.index = String(index);
+      option.setAttribute('role', 'option');
+      option.setAttribute('aria-selected', String(participant === picked));
+      const mark = document.createElement('span');
+      mark.className = 'assignee-mark';
+      mark.textContent = '✓';
+      option.append(mark, document.createTextNode(labelOf(participant)));
+      assigneeList.append(option);
+    });
+  }
+
+  /** The menu floats above the card: the card itself scrolls and would clip it. */
+  function positionMenu(): void {
+    const rect = assigneeBtn.getBoundingClientRect();
+    const width = Math.min(rect.width, window.innerWidth - 16);
+    assigneeMenu.style.width = `${width}px`;
+    assigneeMenu.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))}px`;
+    const below = window.innerHeight - rect.bottom - 12;
+    const above = rect.top - 12;
+    const height = Math.max(140, Math.min(252, Math.max(below, above)));
+    assigneeMenu.style.maxHeight = `${height}px`;
+    if (below >= 150 || below >= above) {
+      assigneeMenu.style.top = `${rect.bottom + 6}px`;
+      assigneeMenu.style.bottom = '';
+    } else {
+      assigneeMenu.style.top = '';
+      assigneeMenu.style.bottom = `${window.innerHeight - rect.top + 6}px`;
+    }
+  }
+
+  function openMenu(): void {
+    if (!participants.length) return;
+    assigneeSearch.value = '';
+    activeOption = Math.max(0, participants.indexOf(picked as Participant));
+    renderOptions();
+    assigneeMenu.hidden = false;
+    assigneeBtn.setAttribute('aria-expanded', 'true');
+    positionMenu();
+    assigneeSearch.focus();
+  }
+
+  function closeMenu(): void {
+    if (assigneeMenu.hidden) return;
+    assigneeMenu.hidden = true;
+    assigneeBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  function pick(participant: Participant): void {
+    picked = participant;
+    assigneeValue.textContent = labelOf(participant);
+    closeMenu();
+    assigneeBtn.focus();
+  }
+
   function selectedAssignee(): Participant | null {
-    const index = Number(assigneeEl.value);
-    return Number.isInteger(index) && index >= 0 ? (participants[index] ?? null) : null;
+    return picked;
   }
 
   function close(saveDraft: boolean): void {
@@ -638,6 +770,7 @@ function mountCard(input: CardInput): void {
       draft.acceptance = acceptanceEl.value;
     }
     window.removeEventListener('keydown', onCardKey, true);
+    window.removeEventListener('resize', closeMenu);
     host.remove();
     if (cardHost === host) cardHost = null;
   }
@@ -703,6 +836,11 @@ function mountCard(input: CardInput): void {
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation();
+      if (!assigneeMenu.hidden) {
+        closeMenu();
+        assigneeBtn.focus();
+        return;
+      }
       close(true);
       return;
     }
@@ -741,7 +879,56 @@ function mountCard(input: CardInput): void {
     start();
   });
   closeBtn.addEventListener('click', () => close(true));
+
+  assigneeBtn.addEventListener('click', () => {
+    if (assigneeMenu.hidden) openMenu();
+    else closeMenu();
+  });
+  assigneeSearch.addEventListener('input', () => {
+    activeOption = 0;
+    renderOptions();
+  });
+  assigneeList.addEventListener('click', (event) => {
+    const option = (event.target as Element | null)?.closest('.assignee-option') as HTMLElement | null;
+    if (!option) return;
+    const participant = visible[Number(option.dataset.index)];
+    if (participant) pick(participant);
+  });
+  assigneeMenu.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (!visible.length) return;
+      event.preventDefault();
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      activeOption = (activeOption + step + visible.length) % visible.length;
+      renderOptions();
+      (assigneeList.querySelector('.assignee-option.active') as HTMLElement | null)?.scrollIntoView({
+        block: 'nearest',
+      });
+      return;
+    }
+    if (event.key === 'Enter') {
+      const participant = visible[activeOption];
+      if (!participant) return;
+      event.preventDefault();
+      event.stopPropagation();
+      pick(participant);
+    }
+  });
+  // A click anywhere else in the card, a scroll or a resize collapses the menu.
+  card.addEventListener(
+    'click',
+    (event) => {
+      if (assigneeMenu.hidden) return;
+      if ((event.target as Element | null)?.closest('.assignee')) return;
+      closeMenu();
+    },
+    true,
+  );
+  card.addEventListener('scroll', closeMenu, { passive: true });
+  window.addEventListener('resize', closeMenu);
+
   window.addEventListener('keydown', onCardKey, true);
+  assigneeHint.textContent = '正在加载指派列表…';
 
   noteEl.focus();
 
@@ -753,13 +940,9 @@ function mountCard(input: CardInput): void {
         | undefined;
       if (result?.ok && Array.isArray(result.participants)) {
         participants = result.participants;
-        result.participants.forEach((participant, index) => {
-          const option = document.createElement('option');
-          option.value = String(index);
-          option.textContent = `${participant.name}（${participant.type}）`;
-          assigneeEl.append(option);
-        });
-        assigneeHint.textContent = `${result.participants.length} 个可选`;
+        assigneeHint.textContent = participants.length
+          ? `${participants.length} 个可选 · 点开可搜索`
+          : '暂无指派对象，不影响建卡';
       } else {
         assigneeHint.textContent = result?.error ? '指派列表不可用，不影响建卡' : '';
       }
