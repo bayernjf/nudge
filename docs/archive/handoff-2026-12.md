@@ -1,6 +1,10 @@
 # nudge handoff 归档 — 2026-12
 
 > 归档只读，不再回填。当前状态以 [`../handoff.md`](../handoff.md) 为准。
+| 2026-12-13 | 编辑器两处收口：删掉冗余「选择」工具（默认框选、点批注任何工具都能拖），`V` 键与 cursor 分支一并移除；文字改按墨迹定位——`inkBox()` 量 CJK 偏移，`textBaseline='alphabetic'` 落到墨迹左上，Playwright 实测提交后距点击点 0.5px（改前约 4px）；孤儿键 `tool_select*` 删除（133→131） | `50a9784` |
+| 2026-12-13 | 指派下拉抽成真组件：`src/assignee-combo.ts` 自带 DOM、搜索、键盘、定位、外部关闭与 `destroy()`，卡片与编辑器只传文案；`content.js` 经 `content-boot` 动态 import 载入，`assignee-combo.js` 进 `web_accessible_resources`；卡片补上「不指派」回退行，`name（type）` 收敛为一个默认实现；两处回归：编辑器 42 行 196/1342、卡片 41 行 197/1310，滚动条均 8px | `992cf4c` |
+| 2026-12-13 | 编辑器指派改可搜索 combobox，与卡片同源：抽出 `src/assignee-combo.css` 单一源，`--combo-*` 令牌承载两套配色，`scripts/build.mjs` 在构建期替换 `/* @@ASSIGNEE_COMBO@@ */`（保持 tsc-only，不引打包器）；修掉「不分配」与首项同时高亮、搜索后 Enter 选错行、重开不滚动到已选项；41 人压测菜单 252、搜索 32、列表 196/1342、滚动条 8，卡片侧指标不变 | `af2dcfe` |
+
 
 ## 移出「最近变更」的条目
 

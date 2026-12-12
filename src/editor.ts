@@ -378,6 +378,8 @@ async function persist(): Promise<void> {
   current.note = nodes.note.value;
   current.acceptance = nodes.acceptance.value;
   await saveCapture(current);
+  // The assignee lives in the combobox, not on `current`; keep it in the draft.
+  await persistDraft(false);
 }
 
 function render(capture: Capture | null): void {
@@ -710,7 +712,13 @@ nodes.clear.addEventListener('click', () => {
   renderBoard();
 });
 
-nodes.close.addEventListener('click', () => window.close());
+nodes.close.addEventListener('click', () => {
+  void (async () => {
+    await persistDraft(true);
+    await syncSourcePage();
+    window.close();
+  })();
+});
 
 document.addEventListener('keydown', (event) => {
   if (
@@ -849,6 +857,52 @@ async function saveShotLocally(dataUrl: string, capture: Capture): Promise<strin
     return null;
   } finally {
     if (objectUrl) URL.revokeObjectURL(objectUrl);
+  }
+}
+
+/**
+ * Write the editor state back onto the capture. Closing the tab is what tells
+ * the page to bring its card back, so the draft has to survive the close; the
+ * raw screenshot stays clean and the annotated render rides in `preview`.
+ */
+async function persistDraft(includePreview: boolean): Promise<void> {
+  const capture = current;
+  if (!capture) return;
+  const next: Capture = {
+    ...capture,
+    note: nodes.note.value,
+    acceptance: nodes.acceptance.value,
+    assignee: selectedAssignee(),
+    annotations: [...capture.annotations],
+  };
+  if (includePreview) {
+    const composed = composeAnnotated();
+    if (composed) next.preview = composed;
+  }
+  try {
+    await chrome.storage.local.set({ 'nudge.lastCapture': next });
+  } catch {
+    // Losing the draft only costs the reopen; never block closing.
+  }
+}
+
+/**
+ * Tell the page we came from to refresh its card with the state just persisted.
+ * The background also does this on tab close; doing it here first means the tab
+ * the user lands on is already up to date, even if that announcement is missed.
+ */
+async function syncSourcePage(): Promise<void> {
+  try {
+    const me = await chrome.tabs.getCurrent();
+    if (me?.id === undefined) return;
+    const stored = (await chrome.storage.session.get('nudge.editorSource'))['nudge.editorSource'] as
+      | Record<string, number>
+      | undefined;
+    const source = stored?.[String(me.id)];
+    if (source === undefined) return;
+    await chrome.tabs.sendMessage(source, { type: 'nudge.sync-card' });
+  } catch {
+    // The background announces the same sync when this tab goes away.
   }
 }
 

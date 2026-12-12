@@ -38,6 +38,7 @@
 | ND-27 | 编辑器关闭后应回来源页 | done | p2 | self | 原来 `chrome.tabs.create` 不带 `openerTabId`，关闭编辑器后 Chrome 激活「上一个用过的标签」，常落在无关页面。改为打开时把来源 `sender.tab.id` / `info.tab.id` 记进 `chrome.storage.session`（`nudge.editorSource`，键为编辑器 tabId），并在 `chrome.tabs.onRemoved` 里 `tabs.update(source, { active: true })` + `windows.update(windowId, { focused: true })`；来源页已关则忽略。会话级存储让 service worker 休眠重启后映射仍在。真机：看板点标注 → 打开编辑器 → 切到 GitHub 标签 → 切回编辑器 → 点 ✕，落回看板而非 GitHub | `src/background.ts` | 2026-12-13 |
 | ND-28 | 术语三套并存（标注/备注/批注）+ placeholder 漂移 | done | p2 | self | 同一字段卡片叫「备注」、编辑器叫「批注」，验收叫「验收」/「验收标准」，功能名同时存在「标注」与「批注」。统一为：功能与图形标记 = 标注，文字字段 = 备注，验收字段 = 验收标准；`card_aria`、`editor_title`、`editor_tagline`、`editor_toolbar_aria`、`popup_*`、`shortcut_scope_*` 等 18 条中文文案随之收敛。编辑器原来各带一套示例型 placeholder（「这个按钮和输入框贴在一起了…」），现直接复用 `card_note_ph` / `card_accept_ph`，并删除 `editor_note_ph`、`editor_acceptance_ph`（各语言 133→129 键）。真机：卡片与编辑器均显示「备注/哪里不对、希望改成什么样」「验收标准/怎么算完成（选填）」，编辑器标题为「标注编辑器」 | `src/_locales/*`、`src/editor.html` | 2026-12-13 |
 | ND-29 | 文字字段定名「描述」 | done | p3 | self | ND-28 把它定成「备注」，但占位符问的是「哪里不对、希望改成什么样」，语义是描述问题而不是附加备注，按 owner 要求改为「描述」。卡片与编辑器两侧 label 同步，`card_pick_first`、`editor_hint_focus` 两句里提到的词一并改；英文侧由 `Note` 改为 `Description` 保持对应。真机核对：卡片显示「描述 / 哪里不对、希望改成什么样」，编辑器同为「描述」 | `src/_locales/*` | 2026-12-13 |
+| ND-30 | 编辑器关闭后卡片消失 | done | p1 | self | 进编辑器时卡片被 `close(false)` 拆掉，`tabs.onRemoved` 只把来源标签切回来，回来是一张空页面。改为**卡片保活**：点「标注」不再销毁卡片，只 stage 草稿并开编辑器页；`editor.ts` 关闭时 `persistDraft(true)` 写回描述/验收/指派 + 合成图 `preview`，再 `syncSourcePage()` 直接给来源标签发 `nudge.sync-card`（不依赖 `onRemoved` 时序），`window.close()`；`background.tabs.onRemoved` 在切回来源标签后重发一次，`document.visibilitychange` 回前台再兜一次。`content.syncCardFromCapture()` 把最新值折回**同一张**卡片（含 `activeCombo.select()`），卡片不在时才 `mountCard({restore})` 重建。顺带修 `setParticipants()` 的引用比较：恢复的指派是纯对象，身份比较会在名单到达后把它置空（显示对、提交错）。真机：看板起卡填「卡片里写的描述」+ `auriga 文档执行岗` → 编辑器改「编辑器里改过的描述」→ ✕ → 落到看板，卡片仍在且描述/验收/指派均为编辑器最终值；Playwright 同流程断言 `card:true` + 三个字段一致，`npm test` 37/37 | `src/{content,editor,background,capture,assignee-combo}.ts` | 2026-12-13 |
 <!-- /tier:todos -->
 
 ## 当前状态
@@ -126,13 +127,11 @@ ND-01 已于 2026-12-12 联调完成；以下为当时的前置核实结论，�
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-13 | 卡片跨编辑器保活：点「标注」不再拆卡片，编辑器关闭时写回描述/验收/指派与合成图，并直接向来源页发 `nudge.sync-card`（后台 `onRemoved` 与 `visibilitychange` 各兜一次），回来看到的是同一张卡片、内容为编辑器最终值；顺带修 `setParticipants()` 按 id+type 回绑，恢复的指派不再被名单覆盖成空 | `4252b03` |
 | 2026-12-13 | 文字字段「备注」改为「描述」（英 `Description`）：占位符问的是问题本身，按描述而非备注命名；卡片与编辑器同步 | `af796d0` |
 | 2026-12-13 | 术语统一：功能与图形标记统一叫「标注」，文字字段统一「备注」，验收字段统一「验收标准」（中文 18 条文案收敛）；编辑器 placeholder 直接复用卡片键，删掉 `editor_*_ph` 两个键，两处 prompt 从此只有一份 | `88dff50` |
 | 2026-12-13 | 编辑器关闭回来源页：打开时记录 `sender.tab.id` 到 `chrome.storage.session`，`tabs.onRemoved` 里重新激活来源标签并聚焦其窗口；真机验证从 GitHub 标签返回时落回看板 | `pending` |
 | 2026-12-13 | 卡片→编辑器两处断点：指派在 `stageDraftForEditor()` 里漏 stage，且卡片在 shadow root，`document` 的 `pointerdown` 拿到宿主元素就判「点外面」把菜单关了，行的 click 打不到已隐藏行（`composedPath()` 修）；编辑器补 `drawAnchor()` 虚线锚点框 + `tag · 宽×高` 标签，仅预览不导出 | `c03c1e5` |
-| 2026-12-13 | 编辑器两处收口：删掉冗余「选择」工具（默认框选、点批注任何工具都能拖），`V` 键与 cursor 分支一并移除；文字改按墨迹定位——`inkBox()` 量 CJK 偏移，`textBaseline='alphabetic'` 落到墨迹左上，Playwright 实测提交后距点击点 0.5px（改前约 4px）；孤儿键 `tool_select*` 删除（133→131） | `50a9784` |
-| 2026-12-13 | 指派下拉抽成真组件：`src/assignee-combo.ts` 自带 DOM、搜索、键盘、定位、外部关闭与 `destroy()`，卡片与编辑器只传文案；`content.js` 经 `content-boot` 动态 import 载入，`assignee-combo.js` 进 `web_accessible_resources`；卡片补上「不指派」回退行，`name（type）` 收敛为一个默认实现；两处回归：编辑器 42 行 196/1342、卡片 41 行 197/1310，滚动条均 8px | `992cf4c` |
-| 2026-12-13 | 编辑器指派改可搜索 combobox，与卡片同源：抽出 `src/assignee-combo.css` 单一源，`--combo-*` 令牌承载两套配色，`scripts/build.mjs` 在构建期替换 `/* @@ASSIGNEE_COMBO@@ */`（保持 tsc-only，不引打包器）；修掉「不分配」与首项同时高亮、搜索后 Enter 选错行、重开不滚动到已选项；41 人压测菜单 252、搜索 32、列表 196/1342、滚动条 8，卡片侧指标不变 | `af2dcfe` |
 
 ## 归档惯例
 

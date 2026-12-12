@@ -478,6 +478,7 @@ interface Draft {
 
 const draft: Draft = { url: '', selector: '', note: '', acceptance: '' };
 let cardHost: HTMLElement | null = null;
+let activeCombo: AssigneeCombo<Participant> | null = null;
 
 const CARD_CSS = `
 :host { all: initial; display: block; }
@@ -565,6 +566,83 @@ interface CardInput {
   page: ReturnType<typeof pageContext>;
   shot: string | null;
   failure: string;
+  /** Fields to bring back when the card is reopened after the editor closed. */
+  restore?: { note?: string; acceptance?: string; assignee?: Participant | null } | null;
+}
+
+/**
+ * The editor closed: fold its final state back into the card that is still on
+ * the page (the card is no longer torn down when the editor opens). If the card
+ * is gone, rebuild it from the staged capture instead.
+ */
+async function syncCardFromCapture(): Promise<void> {
+  try {
+    const stored = (await chrome.storage.local.get(['nudge.lastCapture'])) as Record<string, unknown>;
+    const capture = stored['nudge.lastCapture'] as
+      | {
+          anchor?: Anchor;
+          page?: ReturnType<typeof pageContext>;
+          note?: string;
+          acceptance?: string;
+          assignee?: Participant | null;
+          preview?: string | null;
+          screenshot?: string | null;
+        }
+      | undefined;
+    if (!capture?.anchor || !capture.page) return;
+    const restore = {
+      note: capture.note,
+      acceptance: capture.acceptance,
+      assignee: capture.assignee ?? null,
+    };
+    const root = cardHost?.shadowRoot;
+    if (!root) {
+      mountCard({
+        anchor: capture.anchor,
+        page: capture.page,
+        shot: capture.preview ?? capture.screenshot ?? null,
+        failure: '',
+        restore,
+      });
+      return;
+    }
+    const note = root.querySelector('textarea.note') as HTMLTextAreaElement | null;
+    const acceptance = root.querySelector('textarea.acceptance') as HTMLTextAreaElement | null;
+    if (note) note.value = capture.note ?? '';
+    if (acceptance) acceptance.value = capture.acceptance ?? '';
+    const shot = root.querySelector('img.shot') as HTMLImageElement | null;
+    const nextShot = capture.preview ?? capture.screenshot ?? null;
+    if (shot && nextShot) {
+      shot.src = nextShot;
+    } else if (!shot && nextShot) {
+      mountCard({
+        anchor: capture.anchor,
+        page: capture.page,
+        shot: nextShot,
+        failure: '',
+        restore,
+      });
+      return;
+    }
+    if (activeCombo) activeCombo.select(capture.assignee ?? null, { focus: false });
+  } catch {
+    // Nothing to sync; the page simply stays as it is.
+  }
+}
+
+// Guarded: the test suite imports this module in Node, where `chrome` is absent.
+if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
+  chrome.runtime.onMessage.addListener((message: { type?: string } | undefined) => {
+    if (message?.type === 'nudge.sync-card') void syncCardFromCapture();
+  });
+}
+
+// Coming back to this tab is its own signal: the editor may have closed while
+// the background never got to announce it (worker restart, closed window).
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && cardHost) void syncCardFromCapture();
+  });
 }
 
 function setCardStatus(node: HTMLElement, text: string, state: 'idle' | 'ok' | 'err' = 'idle'): void {
@@ -649,6 +727,12 @@ function mountCard(input: CardInput): void {
     }
   }
 
+  // Coming back from the editor: its fields win over the page draft.
+  if (input.restore) {
+    if (typeof input.restore.note === 'string') noteEl.value = input.restore.note;
+    if (typeof input.restore.acceptance === 'string') acceptanceEl.value = input.restore.acceptance;
+  }
+
   let combo: AssigneeCombo<Participant> | null = null;
   let filed = false;
   let busy = false;
@@ -666,6 +750,7 @@ function mountCard(input: CardInput): void {
     }
     window.removeEventListener('keydown', onCardKey, true);
     combo?.destroy();
+    if (activeCombo === combo) activeCombo = null;
     host.remove();
     if (cardHost === host) cardHost = null;
   }
@@ -772,8 +857,9 @@ function mountCard(input: CardInput): void {
     if (busy) return;
     void (async () => {
       await stageDraftForEditor();
+      // Leave the card in place: closing the editor lands back here, and the
+      // user must find their draft exactly where they left it.
       await chrome.runtime.sendMessage({ type: 'nudge.open-editor' });
-      close(false);
     })();
   });
   againBtn.addEventListener('click', () => {
@@ -796,6 +882,9 @@ function mountCard(input: CardInput): void {
     hint: assigneeHint,
     ariaLabel: t('card_assignee'),
   });
+
+  activeCombo = combo;
+  if (input.restore?.assignee) combo.select(input.restore.assignee, { focus: false });
 
   window.addEventListener('keydown', onCardKey, true);
   noteEl.focus();
