@@ -323,8 +323,8 @@ select:focus {
 }
 
 .field-hint {
-  margin-left: 6px;
   color: var(--muted);
+  font-size: 11.5px;
   font-style: normal;
 }
 
