@@ -30,10 +30,12 @@ test('card body carries only fields zeus keeps', () => {
   for (const key of Object.keys(body)) {
     assert.ok(CARD_FIELDS.includes(key), `unexpected field: ${key}`);
   }
-  // repo and the screenshot path travel inside description; they must never
-  // become top-level fields, zeus drops them silently.
-  assert.equal('repo' in body, false);
+  // The screenshot path travels inside description; zeus has no field for it.
   assert.equal('screenshot' in body, false);
+  // repo is only sent when the user picked one, so a card never carries ''.
+  assert.equal('repo' in body, false);
+  const withRepo = buildCreateCardBody(payload({ repo: '/Users/me/zeus' }));
+  assert.equal(withRepo.repo, '/Users/me/zeus');
 });
 
 test('card body always files into backlog with the title and description untouched', () => {

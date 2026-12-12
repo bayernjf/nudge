@@ -111,9 +111,11 @@ curl -X DELETE .../api/v1/board/tasks/b-0xx
 
 zeus 只有两个 **GET** artifacts 路由（`server.ts:3588`/`3590`，数据源 `gateReportsForCard`），没有上传端点；建卡路由只挑白名单字段，`repo`、`screenshot` 等多余字段被静默忽略（实测不会 400）。因此合成图无法随请求进 board，A 方案（本地落盘 + description 带路径）是改动面最小的通路：agent 在同一台机器上可直接读该路径。若将来要图卡绑定，需在 zeus 侧新增上传端点，属跨仓改动。
 
-### 仓库选择为什么还差一步
+### 仓库选择已打通两仓
 
-卡片和编辑器都能选仓库了（ND-37），但 `body.repo` 现在到 zeus 就断：`createBoardTaskRoute()`（`zeus/src/http/board-v1.ts:65`）只挑 `title/description/acceptance/status/assignee/origin/dependsOn`，多传的 `repo` 被静默丢弃；`BoardTask`（`zeus/src/board/model.ts:47`）也没有 repo 字段，真正决定仓库的是运行参数 `options.repo`（`zeus/src/board/exec.ts:113`，不填不让跑）。所以当前 repo 只以显示名进了 description，agent 仍要靠人在运行对话框里手填。要让「卡片上选的仓库」直接生效，需在 zeus 侧加：`BoardTask.repo`、`CreateBoardTaskInput.repo`、board-v1 白名单、`board-page.ts:509` 的运行默认值。属跨仓改动，按 zeus 仓规则不 push。
+`body.repo` 不再被丢弃：zeus 侧已落码（本地 commit `f61691d`，按 zeus 仓规则未 push）——`BoardTask.repo`、`CreateBoardTaskInput.repo`、`UpdateBoardTaskInput.repo`，`createBoardTaskRoute`/`patchBoardTaskRoute` 白名单收 `repo`，`runBoardTaskRoute` 在 body 省略时回落卡片的值，看板运行对话框默认值改为 `task.repo → localStorage → 上次执行 repo`。nudge 侧 `CARD_FIELDS` 同步加 `repo`，`tests/card.test.js` 的跨仓漂移检查会比对 `CreateBoardTaskInput` 字段集合，两仓字段不一致时本地直接红。
+
+仍待一次真机联调：起 zeus（需要 hub service token）→ nudge 建一张带仓库的卡 → 卡片详情运行对话框应预填该仓库。测试层两仓各自覆盖（zeus `tests/board-http.test.ts` 7 例、nudge 41/41）。
 
 ### 联调前置（2026-12-12 逐条核实）
 
