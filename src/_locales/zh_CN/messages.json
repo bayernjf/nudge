@@ -12,13 +12,13 @@
     "message": "在当前标签页开始选取元素"
   },
   "menu_pick": {
-    "message": "用 nudge 标注此元素"
+    "message": "在页面上选取元素"
   },
   "menu_editor": {
-    "message": "打开 nudge 标注编辑器"
+    "message": "继续上次标注"
   },
   "menu_settings": {
-    "message": "nudge 设置…"
+    "message": "设置…"
   },
   "picker_exit_title": {
     "message": "退出选取（Esc）"
