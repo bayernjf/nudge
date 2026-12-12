@@ -71,6 +71,14 @@ let draftStart = { x: 0, y: 0 };
 let textPos: { x: number; y: number } | null = null;
 let selected = -1;
 let moving: { index: number; start: { x: number; y: number }; orig: Annotation } | null = null;
+let resizing:
+  | {
+      index: number;
+      corner: 'nw' | 'ne' | 'sw' | 'se';
+      start: { x: number; y: number };
+      orig: { x: number; y: number; w: number; h: number };
+    }
+  | null = null;
 
 function setStatus(text: string, kind: 'ok' | 'err' | '' = ''): void {
   nodes.status.textContent = text;
@@ -186,8 +194,24 @@ function hitAnnotation(point: { x: number; y: number }): number {
   return -1;
 }
 
-function translateAnnotation(a: Annotation, dx: number, dy: number): Annotation {
-  if (a.type === 'rect') return { ...a, x: a.x + dx, y: a.y + dy };
+/** Which corner handle of the selected rectangle, if any, is under the pointer. */
+function hitHandle(point: { x: number; y: number }): 'nw' | 'ne' | 'sw' | 'se' | null {
+  const a = selected >= 0 ? current?.annotations[selected] : undefined;
+  if (!a || a.type !== 'rect') return null;
+  const tol = Math.max(9, lineWidth(nodes.board) * 1.6);
+  const corners: Array<['nw' | 'ne' | 'sw' | 'se', number, number]> = [
+    ['nw', a.x, a.y],
+    ['ne', a.x + a.w, a.y],
+    ['sw', a.x, a.y + a.h],
+    ['se', a.x + a.w, a.y + a.h],
+  ];
+  for (const [corner, cx, cy] of corners) {
+    if (Math.abs(point.x - cx) <= tol && Math.abs(point.y - cy) <= tol) return corner;
+  }
+  return null;
+}
+
+function translateAnnotation(a: Annotation, dx: number, dy: number): Annotation {  if (a.type === 'rect') return { ...a, x: a.x + dx, y: a.y + dy };
   if (a.type === 'arrow') {
     return { ...a, x1: a.x1 + dx, y1: a.y1 + dy, x2: a.x2 + dx, y2: a.y2 + dy };
   }
@@ -322,34 +346,69 @@ function composeAnnotated(): string | null {
 
 // --- Board interaction -------------------------------------------------------
 
+/**
+ * Open the inline field so its text sits exactly on the picked point: subtract
+ * padding/border from the box offset and match the size the annotation will be
+ * drawn at, otherwise the text jumps when Enter commits it.
+ */
+function openTextField(point: { x: number; y: number }): void {
+  const rect = nodes.board.getBoundingClientRect();
+  const wrap = (nodes.board.parentElement ?? nodes.board).getBoundingClientRect();
+  const scale = nodes.board.width > 0 ? rect.width / nodes.board.width : 1;
+  const left = rect.left - wrap.left + point.x * scale;
+  const top = rect.top - wrap.top + point.y * scale;
+
+  nodes.textInput.hidden = false;
+  const cs = getComputedStyle(nodes.textInput);
+  const padX = (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.paddingLeft) || 0);
+  const padY = (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.paddingTop) || 0);
+  nodes.textInput.style.left = `${left - padX}px`;
+  nodes.textInput.style.top = `${top - padY}px`;
+  nodes.textInput.style.fontSize = `${fontSize(nodes.board) * scale}px`;
+  nodes.textInput.style.lineHeight = '1.2';
+  nodes.textInput.value = '';
+  nodes.textInput.focus();
+}
+
 nodes.board.addEventListener('mousedown', (event) => {
   if (!current) return;
   event.preventDefault();
+  // The canvas swallows focus, so an open field would never blur: commit first.
+  if (!nodes.textInput.hidden) commitText();
   const point = pointerNatural(event);
 
+  // The corner handle of the selected rectangle wins over every other target.
+  const handle = hitHandle(point);
+  if (handle && selected >= 0) {
+    const a = current.annotations[selected];
+    if (a && a.type === 'rect') {
+      resizing = { index: selected, corner: handle, start: point, orig: { x: a.x, y: a.y, w: a.w, h: a.h } };
+      return;
+    }
+  }
+
+  // A press on an existing annotation drags it, no matter which tool is active.
+  const index = hitAnnotation(point);
+  if (index >= 0) {
+    const picked = current.annotations[index];
+    if (picked) {
+      selected = index;
+      moving = { index, start: point, orig: { ...picked } };
+      renderBoard();
+      return;
+    }
+  }
+
+  selected = -1;
+
   if (tool === 'select') {
-    const index = hitAnnotation(point);
-    const picked = index >= 0 ? current.annotations[index] : undefined;
-    selected = picked ? index : -1;
-    moving = picked ? { index, start: point, orig: { ...picked } } : null;
     renderBoard();
     return;
   }
 
   if (tool === 'text') {
     textPos = point;
-    // #textInput is absolute inside .board-wrap, while `rect` is the canvas
-    // box. The canvas is centered in the stage, so map through the offset or
-    // the field lands up-left of the click.
-    const rect = nodes.board.getBoundingClientRect();
-    const wrap = (nodes.board.parentElement ?? nodes.board).getBoundingClientRect();
-    const left = rect.left - wrap.left + (point.x / nodes.board.width) * rect.width;
-    const top = rect.top - wrap.top + (point.y / nodes.board.height) * rect.height;
-    nodes.textInput.hidden = false;
-    nodes.textInput.style.left = `${left}px`;
-    nodes.textInput.style.top = `${top}px`;
-    nodes.textInput.value = '';
-    nodes.textInput.focus();
+    openTextField(point);
     return;
   }
 
@@ -364,6 +423,37 @@ nodes.board.addEventListener('mousedown', (event) => {
 nodes.board.addEventListener('mousemove', (event) => {
   const point = pointerNatural(event);
 
+  if (resizing) {
+    if (!current) return;
+    const dx = point.x - resizing.start.x;
+    const dy = point.y - resizing.start.y;
+    const o = resizing.orig;
+    let x1 = o.x;
+    let y1 = o.y;
+    let x2 = o.x + o.w;
+    let y2 = o.y + o.h;
+    if (resizing.corner === 'nw') {
+      x1 = o.x + dx;
+      y1 = o.y + dy;
+    } else if (resizing.corner === 'ne') {
+      x2 = o.x + o.w + dx;
+      y1 = o.y + dy;
+    } else if (resizing.corner === 'sw') {
+      x1 = o.x + dx;
+      y2 = o.y + o.h + dy;
+    } else {
+      x2 = o.x + o.w + dx;
+      y2 = o.y + o.h + dy;
+    }
+    current.annotations[resizing.index] = {
+      type: 'rect',
+      ...normalizeRect(x1, y1, x2, y2),
+      color: ANNOTATE_COLOR,
+    };
+    renderBoard();
+    return;
+  }
+
   if (moving) {
     if (!current) return;
     const dx = point.x - moving.start.x;
@@ -373,22 +463,38 @@ nodes.board.addEventListener('mousemove', (event) => {
     return;
   }
 
-  if (tool === 'select') {
-    // Hover affordance: only pickable annotations show the move cursor.
-    nodes.board.style.cursor = hitAnnotation(point) >= 0 ? 'move' : 'default';
+  if (drawing && draft) {
+    if (draft.type === 'rect') {
+      draft = { type: 'rect', ...normalizeRect(draftStart.x, draftStart.y, point.x, point.y), color: ANNOTATE_COLOR };
+    } else if (draft.type === 'arrow') {
+      draft = { type: 'arrow', x1: draftStart.x, y1: draftStart.y, x2: point.x, y2: point.y, color: ANNOTATE_COLOR };
+    }
+    renderBoard();
     return;
   }
 
-  if (!drawing || !draft) return;
-  if (draft.type === 'rect') {
-    draft = { type: 'rect', ...normalizeRect(draftStart.x, draftStart.y, point.x, point.y), color: ANNOTATE_COLOR };
-  } else if (draft.type === 'arrow') {
-    draft = { type: 'arrow', x1: draftStart.x, y1: draftStart.y, x2: point.x, y2: point.y, color: ANNOTATE_COLOR };
+  // Idle: advertise what a press would do. Any picked annotation is draggable.
+  const handle = hitHandle(point);
+  if (handle) {
+    nodes.board.style.cursor = handle === 'nw' || handle === 'se' ? 'nwse-resize' : 'nesw-resize';
+  } else if (hitAnnotation(point) >= 0) {
+    nodes.board.style.cursor = 'move';
+  } else {
+    nodes.board.style.cursor = tool === 'select' ? 'default' : 'crosshair';
   }
-  renderBoard();
 });
 
 window.addEventListener('mouseup', () => {
+  if (resizing) {
+    const index = resizing.index;
+    resizing = null;
+    if (current?.annotations[index]) {
+      current.annotations[index] = roundAnnotation(current.annotations[index]);
+      void persist();
+    }
+    renderBoard();
+    return;
+  }
   if (moving) {
     const index = moving.index;
     moving = null;
@@ -496,6 +602,7 @@ for (const btn of toolButtons) {
       tool = next;
       selected = -1;
       moving = null;
+      resizing = null;
       cancelText();
       syncToolActive();
       renderBoard();
@@ -508,6 +615,7 @@ nodes.undo.addEventListener('click', () => {
   current.annotations.pop();
   selected = -1;
   moving = null;
+  resizing = null;
   void persist();
   renderBoard();
 });
@@ -517,6 +625,7 @@ nodes.clear.addEventListener('click', () => {
   current.annotations = [];
   selected = -1;
   moving = null;
+  resizing = null;
   void persist();
   renderBoard();
 });
@@ -551,6 +660,7 @@ document.addEventListener('keydown', (event) => {
     tool = key === 'v' ? 'select' : key === 'r' ? 'rect' : key === 'a' ? 'arrow' : 'text';
     selected = -1;
     moving = null;
+    resizing = null;
     cancelText();
     syncToolActive();
     renderBoard();
