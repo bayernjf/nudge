@@ -27,7 +27,7 @@ import {
 import { applyI18n, pickerShortcut, t } from './i18n.js';
 import { renderShortcutSheet } from './shortcuts.js';
 
-type Tool = 'select' | 'rect' | 'arrow' | 'text';
+type Tool = 'rect' | 'arrow' | 'text';
 
 const ANNOTATE_COLOR = '#e5484d';
 
@@ -71,7 +71,7 @@ const toolButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.to
 let current: Capture | null = null;
 let settings: Settings | null = null;
 let baseImage: HTMLImageElement | null = null;
-let tool: Tool = 'select';
+let tool: Tool = 'rect';
 let draft: Annotation | null = null;
 let drawing = false;
 let draftStart = { x: 0, y: 0 };
@@ -101,8 +101,29 @@ function fontSize(canvas: HTMLCanvasElement): number {
   return Math.max(14, canvas.height * 0.022);
 }
 
+const ANNOTATE_FAMILY = '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
+
 function textFont(canvas: HTMLCanvasElement): string {
-  return `600 ${fontSize(canvas)}px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif`;
+  return `600 ${fontSize(canvas)}px ${ANNOTATE_FAMILY}`;
+}
+
+/**
+ * Where the visible glyphs sit relative to the anchor. Canvas `textBaseline =
+ * 'top'` pins the em square, but CJK ink starts a little lower and right of it,
+ * which made a click read as a bottom-right anchor. One CJK sample keeps every
+ * label on the same offset instead of nudging each string by its own side
+ * bearing.
+ */
+function inkBox(size: number): { ascent: number; fontAscent: number; left: number } {
+  const probe = document.createElement('canvas').getContext('2d');
+  if (!probe) return { ascent: size * 0.86, fontAscent: size * 0.9, left: 0 };
+  probe.font = `600 ${size}px ${ANNOTATE_FAMILY}`;
+  const metrics = probe.measureText('汉');
+  return {
+    ascent: metrics.actualBoundingBoxAscent,
+    fontAscent: metrics.fontBoundingBoxAscent ?? size * 0.9,
+    left: metrics.actualBoundingBoxLeft,
+  };
 }
 
 function drawAnnotation(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, a: Annotation): void {
@@ -138,13 +159,14 @@ function drawAnnotation(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement
   }
 
   const size = fontSize(canvas);
+  const ink = inkBox(size);
   ctx.font = textFont(canvas);
-  ctx.textBaseline = 'top';
+  ctx.textBaseline = 'alphabetic';
   ctx.lineWidth = Math.max(3, size * 0.25);
   ctx.strokeStyle = '#ffffff';
-  ctx.strokeText(a.text, a.x, a.y);
+  ctx.strokeText(a.text, a.x + ink.left, a.y + ink.ascent);
   ctx.fillStyle = a.color;
-  ctx.fillText(a.text, a.x, a.y);
+  ctx.fillText(a.text, a.x + ink.left, a.y + ink.ascent);
 }
 
 /** Distance from a point to a segment, in natural pixels. */
@@ -290,7 +312,7 @@ function pointerNatural(event: MouseEvent): { x: number; y: number } {
 
 function syncToolActive(): void {
   for (const btn of toolButtons) btn.classList.toggle('active', btn.dataset.tool === tool);
-  nodes.board.style.cursor = tool === 'select' ? 'default' : 'crosshair';
+  nodes.board.style.cursor = 'crosshair';
 }
 
 function cancelText(): void {
@@ -367,13 +389,16 @@ function openTextField(point: { x: number; y: number }): void {
   const top = rect.top - wrap.top + point.y * scale;
 
   nodes.textInput.hidden = false;
+  const size = fontSize(nodes.board) * scale;
+  nodes.textInput.style.fontSize = `${size}px`;
+  nodes.textInput.style.lineHeight = '1.2';
   const cs = getComputedStyle(nodes.textInput);
   const padX = (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.paddingLeft) || 0);
   const padY = (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.paddingTop) || 0);
+  // The frame's content box sits on the click; the committed label is drawn
+  // with the same ink offset, so typing and the finished annotation agree.
   nodes.textInput.style.left = `${left - padX}px`;
   nodes.textInput.style.top = `${top - padY}px`;
-  nodes.textInput.style.fontSize = `${fontSize(nodes.board) * scale}px`;
-  nodes.textInput.style.lineHeight = '1.2';
   nodes.textInput.value = '';
   nodes.textInput.focus();
 }
@@ -408,11 +433,6 @@ nodes.board.addEventListener('mousedown', (event) => {
   }
 
   selected = -1;
-
-  if (tool === 'select') {
-    renderBoard();
-    return;
-  }
 
   if (tool === 'text') {
     textPos = point;
@@ -488,7 +508,7 @@ nodes.board.addEventListener('mousemove', (event) => {
   } else if (hitAnnotation(point) >= 0) {
     nodes.board.style.cursor = 'move';
   } else {
-    nodes.board.style.cursor = tool === 'select' ? 'default' : 'crosshair';
+    nodes.board.style.cursor = 'crosshair';
   }
 });
 
@@ -604,7 +624,7 @@ nodes.focus.addEventListener('click', () => {
 for (const btn of toolButtons) {
   btn.addEventListener('click', () => {
     const next = btn.dataset.tool;
-    if (next === 'select' || next === 'rect' || next === 'arrow' || next === 'text') {
+    if (next === 'rect' || next === 'arrow' || next === 'text') {
       tool = next;
       selected = -1;
       moving = null;
@@ -677,8 +697,8 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   const key = event.key.toLowerCase();
-  if (key === 'v' || key === 'r' || key === 'a' || key === 't') {
-    tool = key === 'v' ? 'select' : key === 'r' ? 'rect' : key === 'a' ? 'arrow' : 'text';
+  if (key === 'r' || key === 'a' || key === 't') {
+    tool = key === 'r' ? 'rect' : key === 'a' ? 'arrow' : 'text';
     selected = -1;
     moving = null;
     resizing = null;
