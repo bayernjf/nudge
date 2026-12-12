@@ -180,7 +180,16 @@ function pageContext(): {
 interface OverlayNodes {
   box: HTMLDivElement;
   hint: HTMLDivElement;
+  hintLabel: HTMLSpanElement;
+  hintSub: HTMLSpanElement;
   root: HTMLDivElement;
+}
+
+function hintFont(weight: number, color: string): string {
+  return (
+    `all:initial;color:${color};font:${weight} 12px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',` +
+    `'PingFang SC',sans-serif;letter-spacing:.01em;`
+  );
 }
 
 function mountOverlay(): OverlayNodes {
@@ -198,15 +207,30 @@ function mountOverlay(): OverlayNodes {
   const hint = document.createElement('div');
   hint.setAttribute(
     'style',
-    'all:initial;position:fixed;left:50%;top:12px;transform:translateX(-50%);' +
-      'background:#111;color:#fff;font:12px/1.6 -apple-system,system-ui,sans-serif;' +
-      'padding:6px 12px;border-radius:999px;opacity:0.92;pointer-events:none;',
+    'all:initial;position:fixed;left:50%;top:14px;transform:translateX(-50%);display:flex;' +
+      'align-items:center;gap:10px;background:rgba(15,23,42,.94);padding:8px 14px;border-radius:999px;' +
+      'box-shadow:0 10px 30px rgba(2,6,23,.3),0 0 0 1px rgba(148,163,184,.14) inset;pointer-events:none;',
   );
-  hint.textContent = 'nudge · 点击元素选中，Esc 退出';
 
+  const dot = document.createElement('span');
+  dot.setAttribute(
+    'style',
+    'all:initial;display:inline-block;width:7px;height:7px;border-radius:99px;background:#60a5fa;' +
+      'box-shadow:0 0 0 3px rgba(96,165,250,.18);',
+  );
+
+  const hintLabel = document.createElement('span');
+  hintLabel.setAttribute('style', hintFont(650, '#f8fafc'));
+  hintLabel.textContent = '点击元素选中';
+
+  const hintSub = document.createElement('span');
+  hintSub.setAttribute('style', hintFont(400, '#94a3b8'));
+  hintSub.textContent = 'Esc 退出 · Alt+Shift+N 重新开始';
+
+  hint.append(dot, hintLabel, hintSub);
   root.append(box, hint);
   document.documentElement.append(root);
-  return { box, hint, root };
+  return { box, hint, hintLabel, hintSub, root };
 }
 
 function unhover(nodes: OverlayNodes): void {
@@ -225,17 +249,25 @@ function highlight(nodes: OverlayNodes, el: Element): void {
 /** Entry point, called by the classic-script boot shim. */
 export function start(): void {
   if (document.getElementById('__nudge_root')) return;
+  // A card may survive from the previous pick; entering the picker again means
+  // the user chose "继续选取", so drop it instead of stacking overlays.
+  document.getElementById('__nudge_card')?.remove();
+  cardHost = null;
 
   const nodes = mountOverlay();
   let current: Element | null = null;
-  let done = false;
+  let finished = false;
 
-  function cleanup(): void {
-    if (done) return;
-    done = true;
+  function detach(): void {
     document.removeEventListener('mousemove', onMove, true);
     document.removeEventListener('click', onClick, true);
     document.removeEventListener('keydown', onKey, true);
+  }
+
+  function cleanup(): void {
+    if (finished) return;
+    finished = true;
+    detach();
     nodes.root.remove();
   }
 
@@ -251,8 +283,18 @@ export function start(): void {
     event.preventDefault();
     event.stopPropagation();
     const target = event.target as Element | null;
-    if (!target) return;
-    cleanup();
+    if (!target || finished) return;
+
+    // Stop picking but keep the hint visible: the capture round-trip takes a
+    // beat, and a silent gap reads like a broken click. `cleanup()` still has
+    // to run at the end, so do not flip `finished` here.
+    detach();
+    nodes.box.style.width = '0px';
+    nodes.box.style.height = '0px';
+    nodes.hintLabel.textContent = '正在抓取元素…';
+    nodes.hintSub.textContent = '很快就好';
+    // Hide before captureVisibleTab: the hint pill must not end up in the shot.
+    nodes.root.style.visibility = 'hidden';
 
     const selector = buildSelector(target);
     const component = await requestComponentInfo(selector);
@@ -270,11 +312,45 @@ export function start(): void {
 
     // The service worker owns the screenshot: captureVisibleTab is not
     // available to a content script, so it assembles and persists the capture.
+    let shot: string | null = null;
+    let failure = '';
     try {
-      await chrome.runtime.sendMessage({ type: 'nudge.capture', payload: { anchor, page } });
-    } catch {
-      // If the SW is unavailable the popup simply shows an empty state.
+      const response = (await chrome.runtime.sendMessage({
+        type: 'nudge.capture',
+        payload: { anchor, page },
+      })) as
+        | { ok?: boolean; capture?: { screenshot?: string | null }; warning?: string; error?: string }
+        | undefined;
+      shot = response?.capture?.screenshot ?? null;
+      if (!response?.ok) failure = response?.error ?? '捕获失败';
+      else if (response?.warning) failure = response.warning;
+    } catch (error) {
+      failure = String(error);
     }
+
+    cleanup();
+
+    // Opt-out of the in-page card: some users prefer the full editor every
+    // time (pixel annotations, long acceptance notes).
+    let autoOpenEditor = false;
+    try {
+      const stored = (await chrome.storage.local.get(['nudge.settings'])) as Record<string, unknown>;
+      const settings = stored['nudge.settings'] as { autoOpenEditor?: boolean } | undefined;
+      autoOpenEditor = Boolean(settings?.autoOpenEditor);
+    } catch {
+      // Fall through to the card; storage being unavailable is not fatal.
+    }
+    if (autoOpenEditor) {
+      try {
+        await chrome.runtime.sendMessage({ type: 'nudge.open-editor' });
+      } catch {
+        // Nothing to recover: the capture is already saved and reachable from
+        // the options page.
+      }
+      return;
+    }
+
+    mountCard({ anchor, page, shot, failure });
   }
 
   function onKey(event: KeyboardEvent): void {
@@ -288,4 +364,335 @@ export function start(): void {
   document.addEventListener('click', onClick, true);
   document.addEventListener('keydown', onKey, true);
   window.addEventListener('blur', () => unhover(nodes), { once: true });
+}
+
+/* ------------------------------------------------------------------ *
+ * In-page annotation card (shadow DOM)
+ *
+ * The card covers the fast path: note, acceptance, assignee, submit. It never
+ * draws on the screenshot — pixel annotations still belong to editor.html,
+ * which stays one click away for the cases that need them.
+ * ------------------------------------------------------------------ */
+
+interface Participant {
+  type: string;
+  id: string;
+  name: string;
+}
+
+interface Draft {
+  url: string;
+  selector: string;
+  note: string;
+  acceptance: string;
+}
+
+const draft: Draft = { url: '', selector: '', note: '', acceptance: '' };
+let cardHost: HTMLElement | null = null;
+
+const CARD_CSS = `
+:host { all: initial; display: block; }
+* { box-sizing: border-box; }
+.card {
+  width: 360px;
+  max-width: calc(100vw - 32px);
+  background: rgba(15, 23, 42, .97);
+  color: #e2e8f0;
+  border: 1px solid rgba(148, 163, 184, .22);
+  border-radius: 16px;
+  box-shadow: 0 24px 60px -18px rgba(2, 6, 23, .65), 0 0 0 1px rgba(255, 255, 255, .04) inset;
+  font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+  overflow: hidden;
+  animation: nudge-enter .18s ease-out;
+}
+@keyframes nudge-enter {
+  from { opacity: 0; transform: translateY(8px) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+.head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 8px; }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 12px; letter-spacing: .02em; color: #f8fafc; }
+.dot { width: 7px; height: 7px; border-radius: 99px; background: #60a5fa; box-shadow: 0 0 0 3px rgba(96, 165, 250, .16); }
+.close {
+  appearance: none; background: transparent; border: 0; color: #94a3b8; font-size: 14px; line-height: 1;
+  cursor: pointer; padding: 4px 6px; border-radius: 8px;
+}
+.close:hover { background: rgba(148, 163, 184, .14); color: #f8fafc; }
+.target { display: flex; gap: 8px; align-items: center; padding: 0 14px 10px; }
+.selector {
+  flex: 1; min-width: 0; font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #93c5fd; background: rgba(59, 130, 246, .1); border: 1px solid rgba(59, 130, 246, .18);
+  border-radius: 8px; padding: 5px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.tag {
+  flex: none; font: 10px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: #cbd5e1;
+  background: rgba(148, 163, 184, .14); padding: 4px 6px; border-radius: 6px;
+  text-transform: uppercase; letter-spacing: .04em;
+}
+.shot-wrap { padding: 0 14px 10px; }
+.shot {
+  display: block; width: 100%; height: 118px; object-fit: contain; object-position: center;
+  border-radius: 10px; border: 1px solid rgba(148, 163, 184, .18);
+  background: linear-gradient(180deg, rgba(30, 41, 59, .9), rgba(15, 23, 42, .9));
+}
+.field { display: block; padding: 0 14px 10px; }
+.field > span { display: block; font-size: 11px; color: #94a3b8; margin-bottom: 5px; letter-spacing: .02em; }
+textarea, select {
+  display: block; width: 100%; border: 1px solid rgba(148, 163, 184, .22); background: rgba(2, 6, 23, .55);
+  color: #e2e8f0; border-radius: 9px; padding: 8px 10px;
+  font: 12.5px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+  outline: none; resize: vertical;
+}
+textarea:focus, select:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, .18); }
+textarea::placeholder { color: #64748b; }
+select { appearance: none; cursor: pointer; }
+.assignee-hint { display: block; font-style: normal; font-size: 10.5px; color: #64748b; margin-top: 4px; }
+.actions { display: flex; gap: 8px; padding: 2px 14px 12px; }
+button.primary, button.ghost {
+  font: 600 12px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+  border-radius: 9px; padding: 9px 12px; cursor: pointer; border: 1px solid transparent;
+  transition: background .15s ease, transform .1s ease;
+}
+button.primary { background: #2563eb; color: #fff; flex: 1; }
+button.primary:hover { background: #1d4ed8; }
+button.ghost { background: transparent; color: #cbd5e1; border-color: rgba(148, 163, 184, .24); }
+button.ghost:hover { background: rgba(148, 163, 184, .12); }
+button:active { transform: translateY(1px); }
+button[disabled] { opacity: .55; cursor: default; }
+.status { padding: 0 14px; font-size: 11.5px; color: #94a3b8; word-break: break-word; }
+.status:not(:empty) { padding-bottom: 10px; }
+.status[data-state="ok"] { color: #34d399; }
+.status[data-state="err"] { color: #f87171; }
+.kbd { padding: 0 14px 12px; font-size: 10.5px; color: #475569; }
+`;
+
+interface CardInput {
+  anchor: Anchor;
+  page: ReturnType<typeof pageContext>;
+  shot: string | null;
+  failure: string;
+}
+
+function setCardStatus(node: HTMLElement, text: string, state: 'idle' | 'ok' | 'err' = 'idle'): void {
+  node.textContent = text;
+  node.dataset.state = state;
+}
+
+function mountCard(input: CardInput): void {
+  if (cardHost) cardHost.remove();
+
+  const host = document.createElement('div');
+  host.id = '__nudge_card';
+  host.setAttribute('style', 'all:initial;display:block;position:fixed;right:24px;bottom:24px;z-index:2147483647;');
+  const shadow = host.attachShadow({ mode: 'open' });
+
+  const style = document.createElement('style');
+  style.textContent = CARD_CSS;
+
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-label', 'nudge 批注');
+  // Static template only: every capture value is written via textContent below.
+  card.innerHTML = `
+    <div class="head">
+      <span class="brand"><span class="dot"></span>nudge</span>
+      <button class="close" type="button" aria-label="关闭">✕</button>
+    </div>
+    <div class="target"><code class="selector"></code><span class="tag"></span></div>
+    <div class="shot-wrap"><img class="shot" alt="元素所在页面截图" /></div>
+    <label class="field"><span>备注</span><textarea class="note" rows="2" placeholder="哪里不对、希望改成什么样"></textarea></label>
+    <label class="field"><span>验收</span><textarea class="acceptance" rows="2" placeholder="怎么算完成（选填）"></textarea></label>
+    <label class="field"><span>指派</span><select class="assignee"><option value="">不分配</option></select><em class="assignee-hint"></em></label>
+    <div class="actions">
+      <button class="primary file" type="button">建卡</button>
+      <button class="ghost editor" type="button">编辑器微调</button>
+      <button class="ghost again" type="button">继续选取</button>
+    </div>
+    <div class="status" role="status"></div>
+    <div class="kbd">⌘/Ctrl + Enter 建卡 · Esc 关闭</div>
+  `;
+
+  shadow.append(style, card);
+  document.documentElement.append(host);
+  cardHost = host;
+
+  const query = <T extends Element>(selector: string): T => card.querySelector(selector) as T;
+  const selectorEl = query<HTMLElement>('.selector');
+  const tagEl = query<HTMLElement>('.tag');
+  const shotWrap = query<HTMLDivElement>('.shot-wrap');
+  const shotEl = query<HTMLImageElement>('.shot');
+  const noteEl = query<HTMLTextAreaElement>('.note');
+  const acceptanceEl = query<HTMLTextAreaElement>('.acceptance');
+  const assigneeEl = query<HTMLSelectElement>('.assignee');
+  const assigneeHint = query<HTMLElement>('.assignee-hint');
+  const fileBtn = query<HTMLButtonElement>('.file');
+  const editorBtn = query<HTMLButtonElement>('.editor');
+  const againBtn = query<HTMLButtonElement>('.again');
+  const closeBtn = query<HTMLButtonElement>('.close');
+  const statusEl = query<HTMLDivElement>('.status');
+
+  selectorEl.textContent = input.anchor.selector;
+  selectorEl.title = input.anchor.selector;
+  tagEl.textContent = input.anchor.tag;
+
+  if (input.shot) {
+    shotEl.src = input.shot;
+  } else {
+    shotWrap.remove();
+  }
+  if (input.failure) setCardStatus(statusEl, `截图未完成：${input.failure}`, 'err');
+
+  // Restore an unsent draft only for the same element on the same page.
+  if (draft.url === location.href && draft.selector === input.anchor.selector) {
+    noteEl.value = draft.note;
+    acceptanceEl.value = draft.acceptance;
+    if (draft.note.trim() || draft.acceptance.trim()) {
+      setCardStatus(statusEl, '已恢复上次未提交的草稿');
+    }
+  }
+
+  let participants: Participant[] = [];
+  let filed = false;
+  let busy = false;
+
+  function selectedAssignee(): Participant | null {
+    const index = Number(assigneeEl.value);
+    return Number.isInteger(index) && index >= 0 ? (participants[index] ?? null) : null;
+  }
+
+  function close(saveDraft: boolean): void {
+    if (saveDraft && (noteEl.value.trim() || acceptanceEl.value.trim())) {
+      draft.url = location.href;
+      draft.selector = input.anchor.selector;
+      draft.note = noteEl.value;
+      draft.acceptance = acceptanceEl.value;
+    }
+    document.removeEventListener('keydown', onCardKey, true);
+    host.remove();
+    if (cardHost === host) cardHost = null;
+  }
+
+  function setBusy(next: boolean): void {
+    busy = next;
+    fileBtn.disabled = next;
+    editorBtn.disabled = next;
+    againBtn.disabled = next;
+  }
+
+  async function fileCard(): Promise<void> {
+    if (busy) return;
+    const note = noteEl.value.trim();
+    if (!note) {
+      setCardStatus(statusEl, '先写一句备注，agent 才知道要改什么', 'err');
+      noteEl.focus();
+      return;
+    }
+    setBusy(true);
+    setCardStatus(statusEl, '建卡中…');
+    try {
+      const result = (await chrome.runtime.sendMessage({
+        type: 'nudge.file-card',
+        payload: { note, acceptance: acceptanceEl.value, assignee: selectedAssignee() },
+      })) as { ok?: boolean; id?: string; error?: string; shotPath?: string | null } | undefined;
+
+      if (result?.ok) {
+        filed = true;
+        draft.url = '';
+        draft.selector = '';
+        const id = result.id ? ` ${result.id}` : '';
+        const shot = result.shotPath ? ' · 截图已存 Downloads/nudge' : '';
+        setCardStatus(statusEl, `已创建${id}${shot}`.trim(), 'ok');
+        fileBtn.textContent = '再标一个';
+        setBusy(false);
+      } else {
+        setCardStatus(statusEl, result?.error ?? '创建失败', 'err');
+        setBusy(false);
+      }
+    } catch (error) {
+      setCardStatus(statusEl, String(error), 'err');
+      setBusy(false);
+    }
+  }
+
+  /** Keep the editor path lossless: stage the typed text onto the capture. */
+  async function stageDraftForEditor(): Promise<void> {
+    try {
+      const stored = (await chrome.storage.local.get(['nudge.lastCapture'])) as Record<string, unknown>;
+      const capture = stored['nudge.lastCapture'] as Record<string, unknown> | undefined;
+      if (!capture) return;
+      await chrome.storage.local.set({
+        'nudge.lastCapture': { ...capture, note: noteEl.value, acceptance: acceptanceEl.value },
+      });
+    } catch {
+      // The editor simply opens with empty fields; never block the jump.
+    }
+  }
+
+  function onCardKey(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      close(true);
+      return;
+    }
+    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (filed) {
+        close(false);
+        start();
+      } else {
+        void fileCard();
+      }
+    }
+  }
+
+  fileBtn.addEventListener('click', () => {
+    if (filed) {
+      close(false);
+      start();
+      return;
+    }
+    void fileCard();
+  });
+  editorBtn.addEventListener('click', () => {
+    if (busy) return;
+    void (async () => {
+      await stageDraftForEditor();
+      await chrome.runtime.sendMessage({ type: 'nudge.open-editor' });
+      close(false);
+    })();
+  });
+  againBtn.addEventListener('click', () => {
+    if (busy) return;
+    close(false);
+    start();
+  });
+  closeBtn.addEventListener('click', () => close(true));
+  document.addEventListener('keydown', onCardKey, true);
+
+  noteEl.focus();
+
+  // Assignees load in the background: a missing roster must never block filing.
+  void (async () => {
+    try {
+      const result = (await chrome.runtime.sendMessage({ type: 'nudge.list-participants' })) as
+        | { ok?: boolean; participants?: Participant[]; error?: string }
+        | undefined;
+      if (result?.ok && Array.isArray(result.participants)) {
+        participants = result.participants;
+        result.participants.forEach((participant, index) => {
+          const option = document.createElement('option');
+          option.value = String(index);
+          option.textContent = `${participant.name}（${participant.type}）`;
+          assigneeEl.append(option);
+        });
+        assigneeHint.textContent = `${result.participants.length} 个可选`;
+      } else {
+        assigneeHint.textContent = result?.error ? '指派列表不可用，不影响建卡' : '';
+      }
+    } catch {
+      assigneeHint.textContent = '指派列表不可用，不影响建卡';
+    }
+  })();
 }

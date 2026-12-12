@@ -1,8 +1,10 @@
 /**
- * Popup: show what was captured, hand off to the full-page editor.
+ * Options page: connection settings, the last capture, and the editor entry.
  *
- * Annotation lives in editor.html — a 340px popup cannot aim at a 40px button
- * inside a 2716px-wide screenshot.
+ * The toolbar no longer opens this page — it starts the picker directly. This
+ * lives at `options_ui` (and stays reachable from the toolbar context menu).
+ * Annotation still belongs to editor.html: a narrow popup cannot aim at a 40px
+ * button inside a 2716px-wide screenshot.
  */
 
 import {
@@ -34,15 +36,14 @@ const nodes = {
   sourceRow: el<HTMLElement>('sourceRow'),
   source: el<HTMLElement>('source'),
   page: el<HTMLElement>('page'),
-  pick: el<HTMLButtonElement>('pick'),
   status: el<HTMLElement>('status'),
   zeusBaseUrl: el<HTMLInputElement>('zeusBaseUrl'),
   zeusToken: el<HTMLInputElement>('zeusToken'),
   defaultRepo: el<HTMLInputElement>('defaultRepo'),
   autoOpenBoard: el<HTMLInputElement>('autoOpenBoard'),
+  autoOpenEditor: el<HTMLInputElement>('autoOpenEditor'),
   saveSettings: el<HTMLButtonElement>('saveSettings'),
 };
-
 
 function setStatus(text: string, kind: 'ok' | 'err' | '' = ''): void {
   nodes.status.textContent = text;
@@ -90,16 +91,12 @@ async function load(): Promise<void> {
   nodes.zeusToken.value = settings.zeusToken;
   nodes.defaultRepo.value = settings.defaultRepo;
   nodes.autoOpenBoard.checked = settings.autoOpenBoard;
+  nodes.autoOpenEditor.checked = settings.autoOpenEditor;
   render(await loadCapture());
 }
 
 nodes.openEditor.addEventListener('click', () => {
-  void chrome.tabs.create({ url: chrome.runtime.getURL('editor.html') }).then(() => window.close());
-});
-
-nodes.pick.addEventListener('click', () => {
-  setStatus('已进入选取模式，去页面上点一个元素');
-  void chrome.runtime.sendMessage({ type: 'nudge.start-picker' });
+  void chrome.tabs.create({ url: chrome.runtime.getURL('editor.html') });
 });
 
 nodes.saveSettings.addEventListener('click', () => {
@@ -108,6 +105,7 @@ nodes.saveSettings.addEventListener('click', () => {
     zeusToken: nodes.zeusToken.value.trim(),
     defaultRepo: nodes.defaultRepo.value.trim(),
     autoOpenBoard: nodes.autoOpenBoard.checked,
+    autoOpenEditor: nodes.autoOpenEditor.checked,
   };
   void saveSettings(next).then(() => setStatus('设置已保存', 'ok'));
 });
