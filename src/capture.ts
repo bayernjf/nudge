@@ -38,6 +38,12 @@ export interface Capture {
 export interface Settings {
   zeusBaseUrl: string;
   zeusToken: string;
+  /**
+   * Repos offered in the card picker, most recent first. `repos[0]` is the
+   * default, which keeps "recently chosen" and "default" from disagreeing.
+   */
+  repos: string[];
+  /** Mirrors `repos[0]`; kept so older reads and the options field still work. */
   defaultRepo: string;
   /** Open the zeus board in a new tab once a card has been filed. */
   autoOpenBoard: boolean;
@@ -93,6 +99,8 @@ export interface CardPayload {
   description: string;
   acceptance: string;
   assignee: ParticipantRef | null;
+  /** Chosen repo path; also mirrored into the description for the agent. */
+  repo?: string;
 }
 
 /**
@@ -110,6 +118,7 @@ export function buildCreateCardBody(payload: CardPayload): Record<string, unknow
   };
   const acceptance = payload.acceptance.trim();
   if (acceptance) body.acceptance = acceptance;
+  if (payload.repo) body.repo = payload.repo;
   if (payload.assignee) {
     body.assignee = { type: payload.assignee.type, id: payload.assignee.id, name: payload.assignee.name };
   }
@@ -122,6 +131,7 @@ export const CAPTURE_KEY = 'nudge.lastCapture';
 export const DEFAULTS: Settings = {
   zeusBaseUrl: 'http://127.0.0.1:8787',
   zeusToken: '',
+  repos: [],
   defaultRepo: '',
   autoOpenBoard: true,
   autoOpenEditor: false,
@@ -159,9 +169,34 @@ export async function saveCapture(capture: Capture): Promise<void> {
   await chrome.storage.local.set({ [CAPTURE_KEY]: capture });
 }
 
+/**
+ * Trim, de-duplicate and keep the default at the head. Legacy settings carry a
+ * single `defaultRepo` and no list, so the default seeds the list on first read.
+ */
+export function normalizeRepos(repos: readonly string[] | undefined, defaultRepo: string): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const push = (value: string | undefined): void => {
+    const trimmed = (value ?? '').trim();
+    if (!trimmed || seen.has(trimmed)) return;
+    seen.add(trimmed);
+    out.push(trimmed);
+  };
+  push(defaultRepo);
+  for (const repo of repos ?? []) push(repo);
+  return out;
+}
+
+/** A repo picked on a card becomes the default, and the list keeps it on top. */
+export function promoteRepo(repos: readonly string[], chosen: string): string[] {
+  return normalizeRepos([chosen, ...repos], '');
+}
+
 export async function loadSettings(): Promise<Settings> {
   const stored = (await chrome.storage.local.get([SETTINGS_KEY])) as Record<string, unknown>;
-  return { ...DEFAULTS, ...((stored[SETTINGS_KEY] as Partial<Settings> | undefined) ?? {}) };
+  const merged = { ...DEFAULTS, ...((stored[SETTINGS_KEY] as Partial<Settings> | undefined) ?? {}) };
+  const repos = normalizeRepos(merged.repos, merged.defaultRepo);
+  return { ...merged, repos, defaultRepo: repos[0] ?? '' };
 }
 
 export async function saveSettings(settings: Settings): Promise<void> {
@@ -177,47 +212,109 @@ export async function saveSettings(settings: Settings): Promise<void> {
  * Repository paths are reduced to a display label: the authoritative repo is
  * supplied by zeus when the card is run, and leaking an absolute checkout path
  * into the card causes agents to bypass their isolated worktree.
+ *
+ * The body is read by both people and agents, so its headings follow the
+ * extension UI language instead of being pinned to Chinese. zeus stores the
+ * string as-is, which makes this the only place the language can be chosen.
  */
+export interface DescriptionLabels {
+  anchor: string;
+  page: string;
+  element: string;
+  text: string;
+  viewport: string;
+  repo: string;
+  constraint: string;
+  screenshot: string;
+  component: string;
+  source: string;
+  styles: string;
+  /** Colon after a label; full width reads better beside CJK. */
+  sep: string;
+  /** Parentheses around the tag name. */
+  paren: [string, string];
+}
+
+export const DESCRIPTION_LABELS_ZH: DescriptionLabels = {
+  anchor: '锚点',
+  page: '页面',
+  element: '元素',
+  text: '文本',
+  viewport: '视口',
+  repo: 'repo',
+  constraint: '执行约束：只修改 zeus 当前隔离 worktree；不要 cd 到卡片中的任何宿主绝对路径。',
+  screenshot: '截图',
+  component: '组件',
+  source: '源码',
+  styles: '计算样式',
+  sep: '：',
+  paren: ['（', '）'],
+};
+
+export const DESCRIPTION_LABELS_EN: DescriptionLabels = {
+  anchor: 'Anchor',
+  page: 'Page',
+  element: 'Element',
+  text: 'Text',
+  viewport: 'Viewport',
+  repo: 'repo',
+  constraint:
+    'Scope: change only the current isolated zeus worktree; never cd into a host path quoted in this card.',
+  screenshot: 'Screenshot',
+  component: 'Components',
+  source: 'Source',
+  styles: 'Computed styles',
+  sep: ': ',
+  paren: ['(', ')'],
+};
+
+export function descriptionLabels(locale: string): DescriptionLabels {
+  return /^zh/i.test(locale) ? DESCRIPTION_LABELS_ZH : DESCRIPTION_LABELS_EN;
+}
+
 export function buildDescription(
   capture: Capture,
   note: string,
   repo: string,
   screenshotPath?: string | null,
+  labels: DescriptionLabels = DESCRIPTION_LABELS_ZH,
 ): string {
   const lines: string[] = [];
   const trimmed = note.trim();
   if (trimmed) lines.push(trimmed, '');
 
-  lines.push('### 锚点');
-  lines.push(`- 页面：${capture.page.url}`);
-  lines.push(`- 元素：\`${capture.anchor.selector}\`（${capture.anchor.tag}）`);
-  if (capture.anchor.text) lines.push(`- 文本：${capture.anchor.text}`);
+  lines.push(`### ${labels.anchor}`);
+  lines.push(`- ${labels.page}${labels.sep}${capture.page.url}`);
   lines.push(
-    `- 视口：${capture.page.viewport.width}×${capture.page.viewport.height} @${capture.page.dpr}x · ${capture.page.theme}`,
+    `- ${labels.element}${labels.sep}\`${capture.anchor.selector}\`${labels.paren[0]}${capture.anchor.tag}${labels.paren[1]}`,
+  );
+  if (capture.anchor.text) lines.push(`- ${labels.text}${labels.sep}${capture.anchor.text}`);
+  lines.push(
+    `- ${labels.viewport}${labels.sep}${capture.page.viewport.width}×${capture.page.viewport.height} @${capture.page.dpr}x · ${capture.page.theme}`,
   );
   if (repo) {
     const repoLabel = repo.trim().split(/[\\/]+/).filter(Boolean).at(-1) || repo.trim();
-    lines.push(`- repo：${repoLabel}`);
+    lines.push(`- ${labels.repo}${labels.sep}${repoLabel}`);
   }
-  lines.push('- 执行约束：只修改 zeus 当前隔离 worktree；不要 cd 到卡片中的任何宿主绝对路径。');
+  lines.push(`- ${labels.constraint}`);
 
   if (screenshotPath) {
-    lines.push('', '### 截图');
+    lines.push('', `### ${labels.screenshot}`);
     lines.push(screenshotPath);
   }
 
   const component = capture.anchor.component;
   if (component && component.stack.length > 0) {
-    lines.push('', '### 组件');
+    lines.push('', `### ${labels.component}`);
     lines.push(component.stack.slice(0, 6).join(' ← '));
   }
   if (component?.source) {
-    lines.push('', `### 源码\n${component.source.fileName}:${component.source.lineNumber}`);
+    lines.push('', `### ${labels.source}\n${component.source.fileName}:${component.source.lineNumber}`);
   }
 
   const styles = Object.entries(capture.anchor.styles);
   if (styles.length > 0) {
-    lines.push('', '### 计算样式');
+    lines.push('', `### ${labels.styles}`);
     for (const [key, value] of styles) lines.push(`- ${key}: ${value}`);
   }
 
@@ -257,11 +354,13 @@ export function buildInlineCard(
   assignee: ParticipantRef | null,
   repo: string,
   screenshotPath?: string | null,
+  labels: DescriptionLabels = DESCRIPTION_LABELS_ZH,
 ): CardPayload {
   return {
     title: titleFor(capture, note),
-    description: buildDescription(capture, note, repo, screenshotPath),
+    description: buildDescription(capture, note, repo, screenshotPath, labels),
     acceptance: acceptance.trim(),
     assignee,
+    ...(repo.trim() ? { repo: repo.trim() } : {}),
   };
 }

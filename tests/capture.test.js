@@ -1,7 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildDescription, boardUrl, isResumableCapture, shotFileName, titleFor } from '../dist/capture.js';
+import {
+  DESCRIPTION_LABELS_EN,
+  buildDescription,
+  boardUrl,
+  isResumableCapture,
+  normalizeRepos,
+  promoteRepo,
+  shotFileName,
+  titleFor,
+} from '../dist/capture.js';
 
 function fakeCapture(overrides = {}) {
   return {
@@ -104,4 +113,31 @@ test('isResumableCapture keeps the resume entry honest', () => {
   assert.equal(isResumableCapture({ anchor: fakeCapture().anchor }), false);
   assert.equal(isResumableCapture({ page: fakeCapture().page }), false);
   assert.equal(isResumableCapture(fakeCapture()), true);
+});
+
+test('buildDescription follows the chosen language', () => {
+  const zh = buildDescription(fakeCapture(), '备注', 'zeus', '/tmp/x.png');
+  assert.match(zh, /### 锚点/);
+  assert.match(zh, /- 元素：`#header-search-input`（input）/);
+
+  const en = buildDescription(fakeCapture(), 'note', 'zeus', '/tmp/x.png', DESCRIPTION_LABELS_EN);
+  assert.match(en, /### Anchor/);
+  assert.match(en, /- Element: `#header-search-input`\(input\)/);
+  assert.match(en, /### Screenshot/);
+  assert.equal(en.includes('锚点'), false);
+  assert.equal(en.includes('：'), false);
+});
+
+test('normalizeRepos seeds from the legacy default and de-duplicates', () => {
+  assert.deepEqual(normalizeRepos(undefined, ''), []);
+  assert.deepEqual(normalizeRepos([], '/a/zeus'), ['/a/zeus']);
+  assert.deepEqual(normalizeRepos([' /a/zeus ', '/b/bayjf', '/a/zeus'], '/b/bayjf'), [
+    '/b/bayjf',
+    '/a/zeus',
+  ]);
+});
+
+test('promoteRepo moves the pick to the head', () => {
+  assert.deepEqual(promoteRepo(['/a/zeus', '/b/bayjf'], '/b/bayjf'), ['/b/bayjf', '/a/zeus']);
+  assert.deepEqual(promoteRepo(['/a/zeus'], '/c/new'), ['/c/new', '/a/zeus']);
 });

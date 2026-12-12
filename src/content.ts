@@ -540,7 +540,7 @@ textarea {
 textarea:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, .18); }
 textarea::placeholder { color: #64748b; }
 /* @@ASSIGNEE_COMBO@@ */
-.assignee-hint { display: block; font-style: normal; font-size: 10.5px; color: #64748b; margin-top: 4px; }
+.assignee-hint, .repo-hint { display: block; font-style: normal; font-size: 10.5px; color: #64748b; margin-top: 4px; }
 .actions { display: flex; align-items: stretch; gap: 8px; padding: 2px 14px 12px; }
 .actions button { flex: 1 1 0; min-width: 0; white-space: nowrap; text-align: center; }
 button.primary, button.ghost {
@@ -679,6 +679,10 @@ function mountCard(input: CardInput): void {
       <div class="assignee"></div>
       <em class="assignee-hint"></em>
     </div>
+    <div class="field"><span>${t('card_repo')}</span>
+      <div class="repo"></div>
+      <em class="repo-hint"></em>
+    </div>
     <div class="actions">
       <button class="primary file" type="button">${t('card_file')}</button>
       <button class="ghost editor" type="button" title="${t('card_annotate_title')}">${t('card_annotate')}</button>
@@ -701,6 +705,8 @@ function mountCard(input: CardInput): void {
   const acceptanceEl = query<HTMLTextAreaElement>('.acceptance');
   const assigneeHost = query<HTMLDivElement>('.assignee');
   const assigneeHint = query<HTMLElement>('.assignee-hint');
+  const repoHost = query<HTMLDivElement>('.repo');
+  const repoHint = query<HTMLElement>('.repo-hint');
   const fileBtn = query<HTMLButtonElement>('.file');
   const editorBtn = query<HTMLButtonElement>('.editor');
   const againBtn = query<HTMLButtonElement>('.again');
@@ -734,6 +740,7 @@ function mountCard(input: CardInput): void {
   }
 
   let combo: AssigneeCombo<Participant> | null = null;
+  let repoCombo: AssigneeCombo<Participant> | null = null;
   let filed = false;
   let busy = false;
 
@@ -775,7 +782,7 @@ function mountCard(input: CardInput): void {
     try {
       const result = (await chrome.runtime.sendMessage({
         type: 'nudge.file-card',
-        payload: { note, acceptance: acceptanceEl.value, assignee: selectedAssignee() },
+        payload: { note, acceptance: acceptanceEl.value, assignee: selectedAssignee(), repo: chosenRepo },
       })) as { ok?: boolean; id?: string; error?: string; shotPath?: string | null } | undefined;
 
       if (result?.ok) {
@@ -868,6 +875,76 @@ function mountCard(input: CardInput): void {
     start();
   });
   closeBtn.addEventListener('click', () => close(true));
+
+  /**
+   * Repo picker. Mirrors `normalizeRepos` in capture.ts without importing it,
+   * so the content bundle keeps its single dependency.
+   */
+  let chosenRepo = '';
+  let repoPaths: string[] = [];
+  const repoBase = (path: string): string =>
+    path.trim().split(/[\\/]+/).filter(Boolean).at(-1) || path.trim();
+  const repoOption = (path: string): Participant => ({ type: 'repo', id: path, name: repoBase(path) });
+  const readRepos = (raw: { repos?: string[]; defaultRepo?: string } | undefined): string[] => {
+    const out: string[] = [];
+    const push = (value: string | undefined): void => {
+      const trimmed = (value ?? '').trim();
+      if (trimmed && !out.includes(trimmed)) out.push(trimmed);
+    };
+    push(raw?.defaultRepo);
+    for (const path of raw?.repos ?? []) push(path);
+    return out;
+  };
+  /** Picking a repo makes it the default; the list keeps it on top. */
+  const rememberRepo = (path: string): void => {
+    void (async () => {
+      const stored = (await chrome.storage.local.get(['nudge.settings'])) as Record<string, unknown>;
+      const current = (stored['nudge.settings'] ?? {}) as Record<string, unknown>;
+      const repos = readRepos({ repos: [path, ...repoPaths], defaultRepo: '' });
+      repoPaths = repos;
+      await chrome.storage.local.set({
+        'nudge.settings': { ...current, repos, defaultRepo: repos[0] ?? '' },
+      });
+    })();
+  };
+
+  repoCombo = mountAssigneeCombo<Participant>(repoHost, {
+    texts: {
+      search: t('card_search_ph'),
+      noMatch: t('card_no_match'),
+      empty: t('card_no_repos'),
+      clear: t('card_repo_none'),
+      loading: '',
+      count: (total) => t('card_count', [String(total)]),
+      none: t('card_none'),
+    },
+    label: (participant) => participant.name,
+    hint: repoHint,
+    ariaLabel: t('card_repo'),
+    onChange: (picked) => {
+      chosenRepo = picked?.id ?? repoPaths[0] ?? '';
+      if (picked) rememberRepo(picked.id);
+    },
+  });
+
+  void (async () => {
+    try {
+      const stored = (await chrome.storage.local.get(['nudge.settings'])) as Record<string, unknown>;
+      const raw = stored['nudge.settings'] as { repos?: string[]; defaultRepo?: string } | undefined;
+      repoPaths = readRepos(raw);
+      repoCombo?.setParticipants(repoPaths.map(repoOption));
+      const [firstRepo] = repoPaths;
+      if (firstRepo) {
+        repoCombo?.select(repoOption(firstRepo), { focus: false });
+        chosenRepo = firstRepo;
+        repoCombo?.setHint(t('card_repo_hint'));
+      } else {
+        repoCombo?.setHint(t('card_repo_empty_hint'));
+      }
+    } catch {
+      repoCombo?.setHint(t('card_repo_empty_hint'));
+    }
+  })();
 
   combo = mountAssigneeCombo<Participant>(assigneeHost, {
     texts: {

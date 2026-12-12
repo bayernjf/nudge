@@ -15,9 +15,13 @@ import {
   CAPTURE_KEY,
   boardUrl,
   buildDescription,
+  descriptionLabels,
   loadCapture,
   loadSettings,
+  normalizeRepos,
+  promoteRepo,
   saveCapture,
+  saveSettings,
   shotFileName,
   titleFor,
   type Capture,
@@ -55,6 +59,8 @@ const nodes = {
   acceptance: el<HTMLTextAreaElement>('acceptance'),
   assignee: el<HTMLElement>('assignee'),
   assigneeHint: el<HTMLElement>('assigneeHint'),
+  repo: el<HTMLElement>('repo'),
+  repoHint: el<HTMLElement>('repoHint'),
   file: el<HTMLButtonElement>('file'),
   status: el<HTMLElement>('status'),
   undo: el<HTMLButtonElement>('undo'),
@@ -793,6 +799,75 @@ document.addEventListener('keydown', (event) => {
 // --- Assignee ----------------------------------------------------------------
 
 let combo: AssigneeCombo<ParticipantRef> | null = null;
+/** The repo picker speaks the same shape as the assignee one. */
+interface RepoOption {
+  type: string;
+  id: string;
+  name: string;
+}
+let repoCombo: AssigneeCombo<RepoOption> | null = null;
+/** Repo picked on this card; empty means "use the default from settings". */
+let chosenRepo = '';
+let repoPaths: string[] = [];
+
+function repoBase(path: string): string {
+  return path.trim().split(/[\\/]+/).filter(Boolean).at(-1) || path.trim();
+}
+
+function repoOption(path: string): RepoOption {
+  return { type: 'repo', id: path, name: repoBase(path) };
+}
+
+/** Same order as the settings read: default first, then the rest. */
+function readRepos(raw: { repos?: string[]; defaultRepo?: string } | undefined): string[] {
+  return normalizeRepos(raw?.repos, raw?.defaultRepo ?? '');
+}
+
+/** Picking a repo makes it the default, and the settings keep it on top. */
+function rememberRepo(path: string): void {
+  void (async () => {
+    const current = await loadSettings();
+    repoPaths = promoteRepo(repoPaths, path);
+    await saveSettings({ ...current, repos: repoPaths, defaultRepo: repoPaths[0] ?? '' });
+  })();
+}
+
+function mountRepoCombo(): void {
+  repoCombo = mountAssigneeCombo<RepoOption>(nodes.repo, {
+    texts: {
+      search: t('card_search_ph'),
+      noMatch: t('card_no_match'),
+      empty: t('card_no_repos'),
+      clear: t('card_repo_none'),
+      loading: '',
+      count: (total) => t('card_count', [String(total)]),
+      none: t('card_none'),
+    },
+    label: (participant) => participant.name,
+    hint: nodes.repoHint,
+    ariaLabel: t('editor_field_repo'),
+    onChange: (picked) => {
+      chosenRepo = picked?.id ?? repoPaths[0] ?? '';
+      if (picked) rememberRepo(picked.id);
+    },
+  });
+  void loadRepos();
+}
+
+async function loadRepos(): Promise<void> {
+  if (!repoCombo) return;
+  const current = await loadSettings();
+  repoPaths = readRepos(current);
+  repoCombo.setParticipants(repoPaths.map(repoOption));
+  const [firstRepo] = repoPaths;
+  if (firstRepo) {
+    repoCombo.select(repoOption(firstRepo), { focus: false });
+    chosenRepo = firstRepo;
+    repoCombo.setHint(t('card_repo_hint'));
+  } else {
+    repoCombo.setHint(t('card_repo_empty_hint'));
+  }
+}
 
 function mountCombo(): void {
   combo = mountAssigneeCombo(nodes.assignee, {
@@ -921,7 +996,7 @@ async function syncSourcePage(): Promise<void> {
 
 async function submit(capture: Capture, cfg: Settings): Promise<void> {
   const note = nodes.note.value;
-  const repo = cfg.defaultRepo.trim();
+  const repo = (chosenRepo || cfg.defaultRepo).trim();
   nodes.file.disabled = true;
 
   setStatus(t('editor_saving'));
@@ -931,9 +1006,16 @@ async function submit(capture: Capture, cfg: Settings): Promise<void> {
   setStatus(t('editor_submitting'));
   const payload = {
     title: titleFor(capture, note),
-    description: buildDescription(capture, note, repo, shotPath),
+    description: buildDescription(
+      capture,
+      note,
+      repo,
+      shotPath,
+      descriptionLabels(chrome.i18n.getUILanguage()),
+    ),
     acceptance: nodes.acceptance.value.trim(),
     assignee: selectedAssignee(),
+    ...(repo ? { repo } : {}),
   };
 
   try {
@@ -1014,6 +1096,7 @@ async function init(): Promise<void> {
   // The combobox must exist before the capture is rendered: the card may have
   // staged an assignee and the dropdown is the only place that can show it.
   mountCombo();
+  mountRepoCombo();
   render(await loadCapture());
   void loadParticipants();
 }
