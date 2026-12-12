@@ -510,13 +510,13 @@ textarea::placeholder { color: #64748b; }
 select { appearance: none; cursor: pointer; }
 .assignee-hint { display: block; font-style: normal; font-size: 10.5px; color: #64748b; margin-top: 4px; }
 .actions { display: flex; align-items: stretch; gap: 8px; padding: 2px 14px 12px; }
-.actions button { white-space: nowrap; }
+.actions button { flex: 1 1 0; min-width: 0; white-space: nowrap; text-align: center; }
 button.primary, button.ghost {
   font: 600 12px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
   border-radius: 9px; padding: 9px 12px; cursor: pointer; border: 1px solid transparent;
   transition: background .15s ease, transform .1s ease;
 }
-button.primary { background: #2563eb; color: #fff; flex: 1; }
+button.primary { background: #2563eb; color: #fff; }
 button.primary:hover { background: #1d4ed8; }
 button.ghost { background: transparent; color: #cbd5e1; border-color: rgba(148, 163, 184, .24); }
 button.ghost:hover { background: rgba(148, 163, 184, .12); }
@@ -569,8 +569,8 @@ function mountCard(input: CardInput): void {
     <label class="field"><span>指派</span><select class="assignee"><option value="">不分配</option></select><em class="assignee-hint"></em></label>
     <div class="actions">
       <button class="primary file" type="button">建卡</button>
+      <button class="ghost editor" type="button" title="打开标注编辑器画框、箭头、文字">标注</button>
       <button class="ghost again" type="button">继续选取</button>
-      <button class="ghost editor" type="button" title="在编辑器里精细调整">编辑</button>
     </div>
     <div class="status" role="status"></div>
     <div class="kbd">⌘/Ctrl + Enter 建卡 · Esc 关闭</div>
