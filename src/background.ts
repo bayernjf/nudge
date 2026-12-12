@@ -215,9 +215,21 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   })();
 });
 
-chrome.runtime.onInstalled.addListener(() => {
+/**
+ * A fresh install has neither a token nor a base URL, so the first card would
+ * fail with an HTTP 401 the user cannot decode. Open the settings page once,
+ * on install only — never on an update, where it would interrupt working users.
+ */
+async function openSetupWhenUnconfigured(): Promise<void> {
+  const settings = await loadSettings();
+  if (settings.zeusToken) return;
+  await chrome.runtime.openOptionsPage();
+}
+
+chrome.runtime.onInstalled.addListener((details) => {
   createMenus();
   void syncActionTitle();
+  if (details.reason === 'install') void openSetupWhenUnconfigured();
 });
 chrome.runtime.onStartup.addListener(() => {
   createMenus();

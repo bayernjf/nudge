@@ -221,7 +221,10 @@
   "editor_saving": {
     "message": "保存截图…"
   },
-  "editor_submitting": {
+
+  "editor_save_failed": {
+    "message": "保存失败，草稿没写进浏览器存储。请先复制内容，再关闭。"
+  },  "editor_submitting": {
     "message": "提交中…"
   },
   "editor_created": {

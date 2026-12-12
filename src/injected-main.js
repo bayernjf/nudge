@@ -10,6 +10,12 @@
  * That is expected, and the answer degrades to the component stack alone.
  */
 (() => {
+  // executeScript re-runs this file on every pick, and each run would add
+  // another message listener answering the same request. One probe per page
+  // is enough; after an extension reload the page needs a refresh anyway.
+  if (window.__nudgeProbe) return;
+  window.__nudgeProbe = true;
+
   const FIBER_PREFIXES = ['__reactFiber$', '__reactInternalInstance$'];
   const MAX_STACK = 12;
   const MAX_FIBER_WALK = 30;

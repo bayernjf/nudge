@@ -221,7 +221,10 @@
   "editor_saving": {
     "message": "Saving screenshot…"
   },
-  "editor_submitting": {
+
+  "editor_save_failed": {
+    "message": "Save failed: the draft never reached browser storage. Copy it before closing."
+  },  "editor_submitting": {
     "message": "Submitting…"
   },
   "editor_created": {
