@@ -38,12 +38,13 @@ test('card body carries only fields zeus keeps', () => {
   assert.equal(withRepo.repo, '/Users/me/zeus');
 });
 
-test('card body always files into backlog with the title and description untouched', () => {
+test('card body leaves the status to zeus so an assignee lands in todo', () => {
   const body = buildCreateCardBody(payload());
-  assert.equal(body.status, 'backlog');
-  assert.ok(BOARD_STATUSES.includes(body.status));
+  assert.equal('status' in body, false);
   assert.equal(body.title, '按钮和输入框贴在一起');
   assert.equal(body.description, '### 锚点\n- 元素：`#top`');
+  // The rule nudge now depends on: assignee implies todo, otherwise backlog.
+  assert.ok(BOARD_STATUSES.includes('todo'));
 });
 
 test('blank acceptance is omitted, real acceptance is trimmed', () => {
@@ -100,7 +101,7 @@ test('inline card shares the editor title and description builders', () => {
   );
   assert.equal(built.title, '按钮贴边');
   assert.equal(built.acceptance, '留 8px 间距');
-  assert.ok(built.description.includes('### 锚点'));
+  assert.ok(built.description.includes('## 定位'));
   assert.ok(built.description.includes('/Users/x/Downloads/nudge/shot.png'));
 });
 

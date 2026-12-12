@@ -46,6 +46,8 @@
 | ND-35 | 首次安装不引导配置 | done | p2 | self | `DEFAULTS.zeusToken` 为空，`onInstalled` 只建菜单，首次建卡必得 401 且错误是原始文本。改为 `details.reason === "install"` 且 token 为空时 `openOptionsPage()`；更新安装不打扰 | `src/background.ts` | 2026-12-13 |
 | ND-36 | 主世界探针重复注入 | done | p3 | self | `executeScript` 每次选取都重跑 `injected-main.js`，每次都 `addEventListener("message")`，同页选 N 次就有 N 个 listener。加 `window.__nudgeProbe` 每页一次；Playwright 连注两次后断言标记为 true | `src/injected-main.js` | 2026-12-13 |
 | ND-37 | 卡片上选仓库 + 常用仓库置顶 | done | p1 | self | 原来只有一个「默认 repo」文本框，改仓必须中途去设置页。改为 `Settings.repos` 列表：`repos[0]` 即默认，卡片与编辑器各挂一个仓库下拉（复用 `assignee-combo`，不新造组件），选另一项就把它置顶，留空回落 `repos[0]`，「最近用的」和「默认」永不打架；`normalizeRepos`/`promoteRepo` 放 `capture.ts` 两个宿主共用。顺带修扩展加载失败的真因：manifest 引用了 `icons/icon-{16,32,48,128}.png` 而目录是空的，Chrome 直接拒绝加载、service worker 根本不启动，补四尺寸 PNG 后 Playwright 才跑得起来。Playwright：卡片默认显示 zeus → 展开见「用默认仓库 / zeus / bayjf」→ 选 bayjf 后按钮变 bayjf、`storage.repos[0]` 同步为 bayjf；`npm test` 41/41 | `src/{capture,background,content,editor,popup,manifest}.ts/.json`、`src/icons/`、`scripts/build.mjs`、`tests/capture.test.js` | 2026-12-13 |
+| ND-38 | 卡片正文改成给 agent 的预制 prompt | done | p1 | self | 原来正文是 `### 锚点` 一段平铺，页面、元素、样式、约束混在一起；agent 拿到的 `instruction` = description + `Acceptance criteria:` 拼接，第一段就该是可以直接开工的任务说明。现改为：用户描述原文置顶 → `## 定位`（页面/元素/文本/视口/仓库）→ `## 证据`（截图路径，标注只读）→ `## 参考`（组件栈/源码/计算样式）→ `## 约束`。验收标准不进正文（zeus 会单独拼），标题取描述第一行。顺带修正 `status` 不再写死 `backlog`：zeus 规则是 `assignee ? 'todo' : 'backlog'`，写死会让选了执行者的卡躺在 backlog。Playwright 真实建卡体核验：无 `status` 字段、`repo` 为完整路径、正文按新结构 | `src/capture.ts`、`tests/{capture,card}.test.js` | 2026-12-13 |
+| ND-39 | 截图路径与「不要 cd 到宿主路径」的语义冲突 | pending | p2 | self | 正文写的是宿主机绝对路径（`~/Downloads/nudge/*.png`），又要求 agent 只改隔离 worktree、不要 cd 宿主路径；agent 可能据此拒绝读图，或反过来照路径乱跳。候选：① 建卡时把图复制进 worktree 的相对路径；② 明确「该路径只读，仅供查看」并禁止据此定位仓库；③ 走 zeus artifacts 上传（需 zeus 新增端点）。owner 指示先跑通、后优化 | `src/capture.ts`、`src/background.ts` | 2026-12-13 |
 <!-- /tier:todos -->
 
 ## 当前状态
@@ -61,7 +63,7 @@
 - `npm test` 29/29 通过（selector 锚点降级 / annotate 几何 / capture 正文、文件名与看板地址 / card 契约四组）
 - 真机（example.com）：截图预览、矩形框、箭头、撤销、清空均正常落盘并持久化
 - 真机（bayjf-next.pages.dev）：选取元素 → 锚点 → 画框/箭头 → 文字标注 → 填批注与验收标准 → 关掉 popup 重开，批注、标注、验收标准全部保留（ND-03 复验完成）
-- 真机（next.bayjf.com）：点「创建卡片」→ 合成 PNG 落 `~/Downloads/nudge/`（2716×1752 RGBA）→ 建卡返回 `b-016`/`b-017`，看板可见，description 含 `### 截图` 与绝对路径
+- 真机（next.bayjf.com）：点「创建卡片」→ 合成 PNG 落 `~/Downloads/nudge/`（2716×1752 RGBA）→ 建卡返回 `b-016`/`b-017`，看板可见，description 含 `## 证据` 与截图绝对路径
 - 真机（重载扩展后）：「指派」下拉显示「2 个可选」（agent auriga、role pos:tier0-daily-auriga）；选中 auriga 建卡 `b-018`，`GET /api/v1/board/tasks/b-018` 回读 assignee 与 `### 截图` 段均正确（ND-02 复验完成）
 
 已实现：
@@ -74,8 +76,8 @@
 - 选取态提示：2px 顶部状态线 + 元素标签（`tag#id · 宽×高`）+ 右下角退出圆点 + 首次一次性快捷键 toast；进入时页面光标切 `crosshair`，退出恢复；截图前整棵 overlay `display:none`，不污染 capture
 - 页面内批注卡（`content.ts` shadow DOM）：备注 / 验收 / 指派 / 缩略图，直接 `nudge.file-card` 建卡；「继续选取」连续标注，「编辑器微调」先把文本 stage 回 capture 再开 editor；Esc 关闭保留草稿，重选同一元素自动回填
 - 全屏批注编辑器（`editor.html`）：像素级画布（框 / 箭头 / 文字 / 撤销 / 清空），画布约 1090px，专注模式 1460px，原始尺寸 2718px
-- 截图落盘（A 方案）：建卡前用 `chrome.downloads` 存到 `~/Downloads/nudge/<YYYYMMDD-HHmmss>-<slug>.png`，`downloads.search` 拿到绝对路径写进 description 的 `### 截图` 段；存图失败不阻塞建卡，状态栏标红「（截图未保存）」
-- 建卡请求（`POST /api/v1/board/tasks`，status 固定 `backlog`）；body 由 `capture.ts` 的 `buildCreateCardBody()` 生成，字段白名单有测试守护
+- 截图落盘（A 方案）：建卡前用 `chrome.downloads` 存到 `~/Downloads/nudge/<YYYYMMDD-HHmmss>-<slug>.png`，`downloads.search` 拿到绝对路径写进 description 的 `## 证据` 段；存图失败不阻塞建卡，状态栏标红「（截图未保存）」
+- 建卡请求（`POST /api/v1/board/tasks`，不传 `status`，由 zeus 按 `assignee ? 'todo' : 'backlog'` 决定）；body 由 `capture.ts` 的 `buildCreateCardBody()` 生成，字段白名单有测试守护
 - 建卡成功后自动打开看板：`capture.ts` 的 `boardUrl()` 拼 `{zeusBaseUrl}/board`，editor 在 201 之后才开新标签；`autoOpenBoard` 默认开，popup 可关
 - 指派：editor 侧栏从 `GET /api/v1/board/participants` 拉 agent / role 列表，选填，留空即「不分配」；失败只在字段旁标红，不阻塞建卡
 - 连接设置（zeus 地址 / token / 常用仓库列表 / 建卡后打开看板）持久化到 `chrome.storage.local`；仓库列表第一行即默认，卡片与编辑器都可改选，改选会置顶
