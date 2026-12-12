@@ -107,15 +107,15 @@ export interface CardPayload {
 /**
  * Request body for `POST /api/v1/board/tasks`.
  *
- * Status stays `backlog`: nudge files cards for later triage, and a card with
- * an assignee must not jump straight into `todo` just because zeus defaults it
- * that way. An empty assignee is omitted, keeping unassigned cards legal.
+ * Status is omitted on purpose: zeus decides it as `assignee ? 'todo' :
+ * 'backlog'` (service.ts:89). Pinning `backlog` here used to override that, so
+ * a card given to an agent still needed a manual move before it could run.
+ * An empty assignee is omitted, keeping unassigned cards legal.
  */
 export function buildCreateCardBody(payload: CardPayload): Record<string, unknown> {
   const body: Record<string, unknown> = {
     title: payload.title,
     description: payload.description,
-    status: 'backlog' satisfies BoardStatus,
   };
   const acceptance = payload.acceptance.trim();
   if (acceptance) body.acceptance = acceptance;
@@ -219,7 +219,11 @@ export async function saveSettings(settings: Settings): Promise<void> {
  * string as-is, which makes this the only place the language can be chosen.
  */
 export interface DescriptionLabels {
-  anchor: string;
+  /** Section headings, in the order an agent reads them. */
+  locate: string;
+  evidence: string;
+  reference: string;
+  scope: string;
   page: string;
   element: string;
   text: string;
@@ -227,6 +231,7 @@ export interface DescriptionLabels {
   repo: string;
   constraint: string;
   screenshot: string;
+  readOnly: string;
   component: string;
   source: string;
   styles: string;
@@ -237,14 +242,18 @@ export interface DescriptionLabels {
 }
 
 export const DESCRIPTION_LABELS_ZH: DescriptionLabels = {
-  anchor: '锚点',
+  locate: '定位',
+  evidence: '证据',
+  reference: '参考',
+  scope: '约束',
   page: '页面',
   element: '元素',
   text: '文本',
   viewport: '视口',
-  repo: 'repo',
-  constraint: '执行约束：只修改 zeus 当前隔离 worktree；不要 cd 到卡片中的任何宿主绝对路径。',
+  repo: '仓库',
+  constraint: '只修改 zeus 当前隔离 worktree；不要 cd 到本文出现的任何宿主路径。',
   screenshot: '截图',
+  readOnly: '只读',
   component: '组件',
   source: '源码',
   styles: '计算样式',
@@ -253,21 +262,31 @@ export const DESCRIPTION_LABELS_ZH: DescriptionLabels = {
 };
 
 export const DESCRIPTION_LABELS_EN: DescriptionLabels = {
-  anchor: 'Anchor',
+  locate: 'Where',
+  evidence: 'Evidence',
+  reference: 'Reference',
+  scope: 'Scope',
   page: 'Page',
   element: 'Element',
   text: 'Text',
   viewport: 'Viewport',
-  repo: 'repo',
+  repo: 'Repo',
   constraint:
-    'Scope: change only the current isolated zeus worktree; never cd into a host path quoted in this card.',
+    'Change only the current isolated zeus worktree; never cd into any host path quoted here.',
   screenshot: 'Screenshot',
+  readOnly: 'read-only',
   component: 'Components',
   source: 'Source',
   styles: 'Computed styles',
   sep: ': ',
-  paren: ['(', ')'],
+  /** Leading space so the tag does not collide with the closing backtick. */
+  paren: [' (', ')'],
 };
+
+/** Last path segment: the folder name people recognise as "the repo". */
+export function repoBase(path: string): string {
+  return path.trim().split(/[\\/]+/).filter(Boolean).at(-1) || path.trim();
+}
 
 export function descriptionLabels(locale: string): DescriptionLabels {
   return /^zh/i.test(locale) ? DESCRIPTION_LABELS_ZH : DESCRIPTION_LABELS_EN;
@@ -284,40 +303,43 @@ export function buildDescription(
   const trimmed = note.trim();
   if (trimmed) lines.push(trimmed, '');
 
-  lines.push(`### ${labels.anchor}`);
+  lines.push(`## ${labels.locate}`);
   lines.push(`- ${labels.page}${labels.sep}${capture.page.url}`);
   lines.push(
     `- ${labels.element}${labels.sep}\`${capture.anchor.selector}\`${labels.paren[0]}${capture.anchor.tag}${labels.paren[1]}`,
   );
-  if (capture.anchor.text) lines.push(`- ${labels.text}${labels.sep}${capture.anchor.text}`);
+  const text = capture.anchor.text.replace(/\s+/g, ' ').trim();
+  if (text) lines.push(`- ${labels.text}${labels.sep}${text}`);
   lines.push(
     `- ${labels.viewport}${labels.sep}${capture.page.viewport.width}×${capture.page.viewport.height} @${capture.page.dpr}x · ${capture.page.theme}`,
   );
-  if (repo) {
-    const repoLabel = repo.trim().split(/[\\/]+/).filter(Boolean).at(-1) || repo.trim();
-    lines.push(`- ${labels.repo}${labels.sep}${repoLabel}`);
-  }
-  lines.push(`- ${labels.constraint}`);
+  if (repo.trim()) lines.push(`- ${labels.repo}${labels.sep}${repoBase(repo)}`);
 
   if (screenshotPath) {
-    lines.push('', `### ${labels.screenshot}`);
-    lines.push(screenshotPath);
+    lines.push('', `## ${labels.evidence}`);
+    lines.push(
+      `- ${labels.screenshot}${labels.paren[0]}${labels.readOnly}${labels.paren[1]}${labels.sep}\`${screenshotPath}\``,
+    );
   }
 
   const component = capture.anchor.component;
+  const reference: string[] = [];
   if (component && component.stack.length > 0) {
-    lines.push('', `### ${labels.component}`);
-    lines.push(component.stack.slice(0, 6).join(' ← '));
+    reference.push(`- ${labels.component}${labels.sep}${component.stack.slice(0, 6).join(' ← ')}`);
   }
   if (component?.source) {
-    lines.push('', `### ${labels.source}\n${component.source.fileName}:${component.source.lineNumber}`);
+    reference.push(
+      `- ${labels.source}${labels.sep}${component.source.fileName}:${component.source.lineNumber}`,
+    );
   }
-
   const styles = Object.entries(capture.anchor.styles);
   if (styles.length > 0) {
-    lines.push('', `### ${labels.styles}`);
-    for (const [key, value] of styles) lines.push(`- ${key}: ${value}`);
+    const pairs = styles.map(([key, value]) => `${key}: ${value}`).join('; ');
+    reference.push(`- ${labels.styles}${labels.sep}${pairs}`);
   }
+  if (reference.length > 0) lines.push('', `## ${labels.reference}`, ...reference);
+
+  lines.push('', `## ${labels.scope}`, `- ${labels.constraint}`);
 
   return lines.join('\n');
 }

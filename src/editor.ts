@@ -19,6 +19,7 @@ import {
   loadCapture,
   loadSettings,
   normalizeRepos,
+  repoBase,
   promoteRepo,
   saveCapture,
   saveSettings,
@@ -809,10 +810,6 @@ let repoCombo: AssigneeCombo<RepoOption> | null = null;
 /** Repo picked on this card; empty means "use the default from settings". */
 let chosenRepo = '';
 let repoPaths: string[] = [];
-
-function repoBase(path: string): string {
-  return path.trim().split(/[\\/]+/).filter(Boolean).at(-1) || path.trim();
-}
 
 function repoOption(path: string): RepoOption {
   return { type: 'repo', id: path, name: repoBase(path) };

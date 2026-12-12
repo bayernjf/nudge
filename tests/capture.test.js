@@ -61,27 +61,27 @@ test('shotFileName survives an unparsable timestamp', () => {
 
 test('buildDescription includes the screenshot path when one is given', () => {
   const body = buildDescription(fakeCapture(), '这里要分隔', 'bayjf', '/Users/me/Downloads/nudge/x.png');
-  assert.match(body, /### 截图\n\/Users\/me\/Downloads\/nudge\/x\.png/);
-  assert.match(body, /### 锚点/);
+  assert.match(body, /## 证据\n- 截图（只读）：`\/Users\/me\/Downloads\/nudge\/x\.png`/);
+  assert.match(body, /## 定位/);
 });
 
 test('buildDescription omits the screenshot section when the path is missing', () => {
   for (const value of [null, undefined, '']) {
     const body = buildDescription(fakeCapture(), 'note', 'bayjf', value);
-    assert.equal(body.includes('### 截图'), false);
+    assert.equal(body.includes('## 证据'), false);
   }
 });
 
 test('buildDescription puts a repo label in the anchor block, not an absolute checkout path', () => {
   const body = buildDescription(fakeCapture(), '', '/Users/me/000mycodes/zeus');
-  assert.match(body, /- repo：zeus/);
+  assert.match(body, /- 仓库：zeus/);
   assert.doesNotMatch(body, /\/Users\/me\/000mycodes\/zeus/);
 });
 
 test('buildDescription tells agents to stay in the zeus worktree', () => {
   const body = buildDescription(fakeCapture(), '', 'zeus');
   assert.match(body, /只修改 zeus 当前隔离 worktree/);
-  assert.match(body, /不要 cd 到卡片中的任何宿主绝对路径/);
+  assert.match(body, /不要 cd 到本文出现的任何宿主路径/);
 });
 
 test('boardUrl appends /board and trims trailing slashes', () => {
@@ -117,14 +117,14 @@ test('isResumableCapture keeps the resume entry honest', () => {
 
 test('buildDescription follows the chosen language', () => {
   const zh = buildDescription(fakeCapture(), '备注', 'zeus', '/tmp/x.png');
-  assert.match(zh, /### 锚点/);
+  assert.match(zh, /## 定位/);
   assert.match(zh, /- 元素：`#header-search-input`（input）/);
 
   const en = buildDescription(fakeCapture(), 'note', 'zeus', '/tmp/x.png', DESCRIPTION_LABELS_EN);
-  assert.match(en, /### Anchor/);
-  assert.match(en, /- Element: `#header-search-input`\(input\)/);
-  assert.match(en, /### Screenshot/);
-  assert.equal(en.includes('锚点'), false);
+  assert.match(en, /## Where/);
+  assert.match(en, /- Element: `#header-search-input` \(input\)/);
+  assert.match(en, /## Evidence/);
+  assert.equal(en.includes('定位'), false);
   assert.equal(en.includes('：'), false);
 });
 
