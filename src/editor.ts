@@ -24,7 +24,7 @@ import {
   type Settings,
 } from './capture.js';
 
-type Tool = 'rect' | 'arrow' | 'text';
+type Tool = 'select' | 'rect' | 'arrow' | 'text';
 
 const ANNOTATE_COLOR = '#e5484d';
 
@@ -64,11 +64,13 @@ const toolButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.to
 let current: Capture | null = null;
 let settings: Settings | null = null;
 let baseImage: HTMLImageElement | null = null;
-let tool: Tool = 'rect';
+let tool: Tool = 'select';
 let draft: Annotation | null = null;
 let drawing = false;
 let draftStart = { x: 0, y: 0 };
 let textPos: { x: number; y: number } | null = null;
+let selected = -1;
+let moving: { index: number; start: { x: number; y: number }; orig: Annotation } | null = null;
 
 function setStatus(text: string, kind: 'ok' | 'err' | '' = ''): void {
   nodes.status.textContent = text;
@@ -81,6 +83,10 @@ function lineWidth(canvas: HTMLCanvasElement): number {
 
 function fontSize(canvas: HTMLCanvasElement): number {
   return Math.max(14, canvas.height * 0.022);
+}
+
+function textFont(canvas: HTMLCanvasElement): string {
+  return `600 ${fontSize(canvas)}px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif`;
 }
 
 function drawAnnotation(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, a: Annotation): void {
@@ -116,7 +122,7 @@ function drawAnnotation(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement
   }
 
   const size = fontSize(canvas);
-  ctx.font = `600 ${size}px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif`;
+  ctx.font = textFont(canvas);
   ctx.textBaseline = 'top';
   ctx.lineWidth = Math.max(3, size * 0.25);
   ctx.strokeStyle = '#ffffff';
@@ -125,12 +131,105 @@ function drawAnnotation(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement
   ctx.fillText(a.text, a.x, a.y);
 }
 
+/** Distance from a point to a segment, in natural pixels. */
+function segmentDistance(px: number, py: number, x1: number, y1: number, x2: number, y2: number): number {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len = dx * dx + dy * dy;
+  if (len === 0) return Math.hypot(px - x1, py - y1);
+  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / len));
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+
+/** Box an annotation occupies, in natural pixels; used for selection and drag. */
+function annotationBounds(a: Annotation): { x: number; y: number; w: number; h: number } {
+  if (a.type === 'rect') return { x: a.x, y: a.y, w: a.w, h: a.h };
+  if (a.type === 'arrow') {
+    return {
+      x: Math.min(a.x1, a.x2),
+      y: Math.min(a.y1, a.y2),
+      w: Math.abs(a.x2 - a.x1),
+      h: Math.abs(a.y2 - a.y1),
+    };
+  }
+  const ctx = nodes.board.getContext('2d');
+  const size = fontSize(nodes.board);
+  let width = a.text.length * size * 0.6;
+  if (ctx) {
+    ctx.font = textFont(nodes.board);
+    width = ctx.measureText(a.text).width;
+  }
+  return { x: a.x, y: a.y, w: width, h: size * 1.25 };
+}
+
+/** Topmost annotation under the pointer. Rectangles accept their interior. */
+function hitAnnotation(point: { x: number; y: number }): number {
+  if (!current) return -1;
+  const tol = Math.max(6, lineWidth(nodes.board) * 1.5);
+  for (let i = current.annotations.length - 1; i >= 0; i -= 1) {
+    const a = current.annotations[i];
+    if (!a) continue;
+    if (a.type === 'arrow') {
+      if (segmentDistance(point.x, point.y, a.x1, a.y1, a.x2, a.y2) <= tol) return i;
+      continue;
+    }
+    const b = annotationBounds(a);
+    if (
+      point.x >= b.x - tol &&
+      point.x <= b.x + b.w + tol &&
+      point.y >= b.y - tol &&
+      point.y <= b.y + b.h + tol
+    ) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+function translateAnnotation(a: Annotation, dx: number, dy: number): Annotation {
+  if (a.type === 'rect') return { ...a, x: a.x + dx, y: a.y + dy };
+  if (a.type === 'arrow') {
+    return { ...a, x1: a.x1 + dx, y1: a.y1 + dy, x2: a.x2 + dx, y2: a.y2 + dy };
+  }
+  return { ...a, x: a.x + dx, y: a.y + dy };
+}
+
+/** Dashed box + corner handles so the dragged annotation reads as selected. */
+function drawSelection(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, a: Annotation): void {
+  const b = annotationBounds(a);
+  const pad = Math.max(5, lineWidth(canvas));
+  const x = b.x - pad;
+  const y = b.y - pad;
+  const w = b.w + pad * 2;
+  const h = b.h + pad * 2;
+  ctx.save();
+  ctx.lineWidth = Math.max(1.5, lineWidth(canvas) * 0.5);
+  ctx.strokeStyle = '#60a5fa';
+  ctx.setLineDash([8, 5]);
+  ctx.strokeRect(x, y, w, h);
+  ctx.setLineDash([]);
+  const s = Math.max(5, lineWidth(canvas));
+  ctx.fillStyle = '#60a5fa';
+  const corners: Array<[number, number]> = [
+    [x, y],
+    [x + w, y],
+    [x, y + h],
+    [x + w, y + h],
+  ];
+  for (const [cx, cy] of corners) {
+    ctx.fillRect(cx - s / 2, cy - s / 2, s, s);
+  }
+  ctx.restore();
+}
+
 function renderBoard(): void {
   const ctx = nodes.board.getContext('2d');
   if (!ctx || !baseImage) return;
   ctx.clearRect(0, 0, nodes.board.width, nodes.board.height);
   ctx.drawImage(baseImage, 0, 0);
   for (const a of current?.annotations ?? []) drawAnnotation(ctx, nodes.board, a);
+  const picked = selected >= 0 ? current?.annotations[selected] : undefined;
+  if (picked) drawSelection(ctx, nodes.board, picked);
   if (draft) drawAnnotation(ctx, nodes.board, draft);
 }
 
@@ -159,6 +258,7 @@ function pointerNatural(event: MouseEvent): { x: number; y: number } {
 
 function syncToolActive(): void {
   for (const btn of toolButtons) btn.classList.toggle('active', btn.dataset.tool === tool);
+  nodes.board.style.cursor = tool === 'select' ? 'default' : 'crosshair';
 }
 
 function cancelText(): void {
@@ -227,12 +327,27 @@ nodes.board.addEventListener('mousedown', (event) => {
   event.preventDefault();
   const point = pointerNatural(event);
 
+  if (tool === 'select') {
+    const index = hitAnnotation(point);
+    const picked = index >= 0 ? current.annotations[index] : undefined;
+    selected = picked ? index : -1;
+    moving = picked ? { index, start: point, orig: { ...picked } } : null;
+    renderBoard();
+    return;
+  }
+
   if (tool === 'text') {
     textPos = point;
+    // #textInput is absolute inside .board-wrap, while `rect` is the canvas
+    // box. The canvas is centered in the stage, so map through the offset or
+    // the field lands up-left of the click.
     const rect = nodes.board.getBoundingClientRect();
+    const wrap = (nodes.board.parentElement ?? nodes.board).getBoundingClientRect();
+    const left = rect.left - wrap.left + (point.x / nodes.board.width) * rect.width;
+    const top = rect.top - wrap.top + (point.y / nodes.board.height) * rect.height;
     nodes.textInput.hidden = false;
-    nodes.textInput.style.left = `${(point.x / nodes.board.width) * rect.width}px`;
-    nodes.textInput.style.top = `${(point.y / nodes.board.height) * rect.height}px`;
+    nodes.textInput.style.left = `${left}px`;
+    nodes.textInput.style.top = `${top}px`;
     nodes.textInput.value = '';
     nodes.textInput.focus();
     return;
@@ -247,8 +362,24 @@ nodes.board.addEventListener('mousedown', (event) => {
 });
 
 nodes.board.addEventListener('mousemove', (event) => {
-  if (!drawing || !draft) return;
   const point = pointerNatural(event);
+
+  if (moving) {
+    if (!current) return;
+    const dx = point.x - moving.start.x;
+    const dy = point.y - moving.start.y;
+    current.annotations[moving.index] = translateAnnotation(moving.orig, dx, dy);
+    renderBoard();
+    return;
+  }
+
+  if (tool === 'select') {
+    // Hover affordance: only pickable annotations show the move cursor.
+    nodes.board.style.cursor = hitAnnotation(point) >= 0 ? 'move' : 'default';
+    return;
+  }
+
+  if (!drawing || !draft) return;
   if (draft.type === 'rect') {
     draft = { type: 'rect', ...normalizeRect(draftStart.x, draftStart.y, point.x, point.y), color: ANNOTATE_COLOR };
   } else if (draft.type === 'arrow') {
@@ -258,6 +389,16 @@ nodes.board.addEventListener('mousemove', (event) => {
 });
 
 window.addEventListener('mouseup', () => {
+  if (moving) {
+    const index = moving.index;
+    moving = null;
+    if (current?.annotations[index]) {
+      current.annotations[index] = roundAnnotation(current.annotations[index]);
+      void persist();
+    }
+    renderBoard();
+    return;
+  }
   if (!drawing || !current) return;
   drawing = false;
   if (draft) {
@@ -335,7 +476,7 @@ function syncFocus(): void {
   nodes.focus.classList.toggle('active', focused);
   nodes.hint.textContent = focused
     ? '专注模式 · F 退出后可填写批注'
-    : '拖拽绘制 · 文字工具点一下再输入 · Esc 取消';
+    : '点选拖动 · 拖拽绘制 · 文字工具点一下再输入 · Delete 删除';
 }
 
 nodes.zoom.addEventListener('click', () => {
@@ -351,10 +492,13 @@ nodes.focus.addEventListener('click', () => {
 for (const btn of toolButtons) {
   btn.addEventListener('click', () => {
     const next = btn.dataset.tool;
-    if (next === 'rect' || next === 'arrow' || next === 'text') {
+    if (next === 'select' || next === 'rect' || next === 'arrow' || next === 'text') {
       tool = next;
+      selected = -1;
+      moving = null;
       cancelText();
       syncToolActive();
+      renderBoard();
     }
   });
 }
@@ -362,6 +506,8 @@ for (const btn of toolButtons) {
 nodes.undo.addEventListener('click', () => {
   if (!current || current.annotations.length === 0) return;
   current.annotations.pop();
+  selected = -1;
+  moving = null;
   void persist();
   renderBoard();
 });
@@ -369,6 +515,8 @@ nodes.undo.addEventListener('click', () => {
 nodes.clear.addEventListener('click', () => {
   if (!current || current.annotations.length === 0) return;
   current.annotations = [];
+  selected = -1;
+  moving = null;
   void persist();
   renderBoard();
 });
@@ -383,11 +531,29 @@ document.addEventListener('keydown', (event) => {
   ) {
     return;
   }
+  if (event.key === 'Escape' && selected >= 0) {
+    selected = -1;
+    renderBoard();
+    return;
+  }
+  if ((event.key === 'Delete' || event.key === 'Backspace') && selected >= 0) {
+    event.preventDefault();
+    if (current?.annotations[selected]) {
+      current.annotations.splice(selected, 1);
+      void persist();
+    }
+    selected = -1;
+    renderBoard();
+    return;
+  }
   const key = event.key.toLowerCase();
-  if (key === 'r' || key === 'a' || key === 't') {
-    tool = key === 'r' ? 'rect' : key === 'a' ? 'arrow' : 'text';
+  if (key === 'v' || key === 'r' || key === 'a' || key === 't') {
+    tool = key === 'v' ? 'select' : key === 'r' ? 'rect' : key === 'a' ? 'arrow' : 'text';
+    selected = -1;
+    moving = null;
     cancelText();
     syncToolActive();
+    renderBoard();
     return;
   }
   if (key === 'f') {
