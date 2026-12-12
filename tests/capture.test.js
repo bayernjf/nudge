@@ -63,9 +63,16 @@ test('buildDescription omits the screenshot section when the path is missing', (
   }
 });
 
-test('buildDescription puts repo in the anchor block, not in a separate field', () => {
-  const body = buildDescription(fakeCapture(), '', 'zeus');
+test('buildDescription puts a repo label in the anchor block, not an absolute checkout path', () => {
+  const body = buildDescription(fakeCapture(), '', '/Users/me/000mycodes/zeus');
   assert.match(body, /- repo：zeus/);
+  assert.doesNotMatch(body, /\/Users\/me\/000mycodes\/zeus/);
+});
+
+test('buildDescription tells agents to stay in the zeus worktree', () => {
+  const body = buildDescription(fakeCapture(), '', 'zeus');
+  assert.match(body, /只修改 zeus 当前隔离 worktree/);
+  assert.match(body, /不要 cd 到卡片中的任何宿主绝对路径/);
 });
 
 test('boardUrl appends /board and trims trailing slashes', () => {

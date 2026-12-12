@@ -151,7 +151,10 @@ export async function saveSettings(settings: Settings): Promise<void> {
  *
  * zeus drops unknown fields, so the annotated screenshot never travels with the
  * card. It is downloaded next to the user's Downloads folder instead and the
- * absolute path is written here — the agent shares this machine and can open it.
+ * path is written here — the agent shares this machine and can open it.
+ * Repository paths are reduced to a display label: the authoritative repo is
+ * supplied by zeus when the card is run, and leaking an absolute checkout path
+ * into the card causes agents to bypass their isolated worktree.
  */
 export function buildDescription(
   capture: Capture,
@@ -170,7 +173,11 @@ export function buildDescription(
   lines.push(
     `- 视口：${capture.page.viewport.width}×${capture.page.viewport.height} @${capture.page.dpr}x · ${capture.page.theme}`,
   );
-  if (repo) lines.push(`- repo：${repo}`);
+  if (repo) {
+    const repoLabel = repo.trim().split(/[\\/]+/).filter(Boolean).at(-1) || repo.trim();
+    lines.push(`- repo：${repoLabel}`);
+  }
+  lines.push('- 执行约束：只修改 zeus 当前隔离 worktree；不要 cd 到卡片中的任何宿主绝对路径。');
 
   if (screenshotPath) {
     lines.push('', '### 截图');
