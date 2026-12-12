@@ -13,3 +13,8 @@
 | 2026-12-12 | 批注从 popup 搬到独立 editor 标签页（popup 340px 下截图仅 ~11% 缩放） | `5fae217` |
 | 2026-12-12 | 编辑器加原始尺寸缩放（键 0）与专注模式（键 F） | `a93f456` |
 | 2026-12-12 | 修正 ND-01 的截图核对项（伪问题 → 真缺口），登记 service credential TTL 900s、hub/zeus 验签前置与建卡目标端口 | `1064cc8` |
+| 2026-12-12 | 截图落盘并在卡片正文写入本地路径（A 方案）；删除 background 里重复的 `repo:` 追加 | `e46083c` |
+| 2026-12-12 | 建卡 body 抽成 `buildCreateCardBody` 进 `capture.ts`；worker 复用 capture 的设置读取，新增 `nudge.list-participants` | `da66c56` |
+| 2026-12-12 | editor 侧栏加「指派」下拉，默认不分配，失败标红不阻塞建卡（ND-02） | `2010081` |
+| 2026-12-12 | 建卡请求契约测试：字段白名单、backlog/assignee 形状、与 zeus 契约的漂移比对（ND-04） | `416305b` |
+| 2026-12-12 | 建卡成功后自动打开看板（ND-06）：`boardUrl()` + `autoOpenBoard` 设置，popup 加开关 | `c8e95ae` |
