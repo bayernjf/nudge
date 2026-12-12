@@ -105,15 +105,11 @@ ND-01 已于 2026-12-12 联调完成；以下为当时的前置核实结论，�
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-12 | 修选取器退出圆点被当成选取目标：capture 阶段点击监听吞掉 overlay 内部点击，给 `#__nudge_root > button` 建卡；改为跳过 overlay 内目标，退出按钮正常生效 | `ecb2b63` |
 | 2026-12-12 | 选取器提示边缘化：2px 顶部状态线 + DevTools 式元素标签 + 右下角退出圆点 + 一次性快捷键 toast + crosshair 光标；同时修复子元素 `all:initial` 让父级 `visibility:hidden` 失效、提示条被截进 capture 的问题（改为 `display:none`） | `119f371` |
 | 2026-12-12 | 交互重构（ND-08）：图标 / Alt+Shift+N / 右键菜单直达选取，popup 改 `options_ui` 设置页，页面内 shadow DOM 批注卡直接建卡并支持连续标注，「编辑器微调」保留画布入口；截图落 `Downloads/nudge` 且 `captureVisibleTab` 失败不再丢 capture | `56ce6fe` |
 | 2026-12-12 | 文档同步：README 更新入口与页面内批注主线，AGENTS 改写硬约束 7（批注分层），handoff 登记 ND-08 | `28a3bbd` |
 | 2026-12-12 | 卡片正文只保留 repo 展示名并强制隔离 worktree，修复绝对路径诱导绕过 worktree（ND-07） | `6637dd0` |
-| 2026-12-12 | 截图落盘并在卡片正文写入本地路径（A 方案）；删除 background 里重复的 `repo:` 追加 | `e46083c` |
-| 2026-12-12 | 建卡 body 抽成 `buildCreateCardBody` 进 `capture.ts`；worker 复用 capture 的设置读取，新增 `nudge.list-participants` | `da66c56` |
-| 2026-12-12 | editor 侧栏加「指派」下拉，默认不分配，失败标红不阻塞建卡（ND-02） | `2010081` |
-| 2026-12-12 | 建卡请求契约测试：字段白名单、backlog/assignee 形状、与 zeus 契约的漂移比对（ND-04） | `416305b` |
-| 2026-12-12 | 建卡成功后自动打开看板（ND-06）：`boardUrl()` + `autoOpenBoard` 设置，popup 加开关 | `c8e95ae` |
 
 ## 归档惯例
 
