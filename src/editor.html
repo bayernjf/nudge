@@ -68,16 +68,7 @@
 
         <div class="field">
           <span><span data-i18n="editor_field_assignee">Assignee</span> <em id="assigneeHint" class="field-hint" data-i18n="editor_assignee_loading">Loading…</em></span>
-          <div class="assignee">
-            <button type="button" id="assigneeBtn" class="assignee-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="assigneeList">
-              <span id="assigneeValue" class="assignee-value" data-i18n="editor_unassigned">Unassigned</span>
-              <span class="assignee-caret" aria-hidden="true">▾</span>
-            </button>
-            <div id="assigneeMenu" class="assignee-menu" hidden>
-              <input id="assigneeSearch" class="assignee-search" type="text" data-i18n-placeholder="card_search_ph" placeholder="Search a name or role" autocomplete="off" spellcheck="false" />
-              <div id="assigneeList" class="assignee-list" role="listbox" data-i18n-aria-label="editor_field_assignee" aria-label="Assignee"></div>
-            </div>
-          </div>
+          <div class="assignee" id="assignee"></div>
         </div>
 
         <div class="actions">

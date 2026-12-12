@@ -4,8 +4,17 @@
   "name": "__MSG_ext_name__",
   "description": "__MSG_ext_desc__",
   "version": "0.2.0",
-  "permissions": ["activeTab", "scripting", "storage", "downloads", "contextMenus"],
-  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "downloads",
+    "contextMenus"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
   "background": {
     "service_worker": "background.js",
     "type": "module"
@@ -19,13 +28,21 @@
   },
   "web_accessible_resources": [
     {
-      "resources": ["content.js"],
-      "matches": ["<all_urls>"]
+      "resources": [
+        "content.js",
+        "assignee-combo.js"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
     }
   ],
   "commands": {
     "start-picker": {
-      "suggested_key": { "default": "Alt+Shift+N", "mac": "Alt+Shift+N" },
+      "suggested_key": {
+        "default": "Alt+Shift+N",
+        "mac": "Alt+Shift+N"
+      },
       "description": "__MSG_command_start_picker__"
     }
   }

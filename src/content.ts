@@ -1,16 +1,17 @@
 /**
  * nudge content script.
  *
- * Self-contained on purpose: MV3 injected scripts are classic scripts, so an
- * `import` at the top of this file would fail at injection time. Everything the
- * picker needs lives here; the exported pure helpers are re-imported by the
- * test suite from `dist/content.js` (ESM) and never touch `document` at module
+ * Loaded by `content-boot.js` through a dynamic `import()`, so this file is an
+ * ES module and may import shared modules; any dependency also has to be listed
+ * in `web_accessible_resources`. The exported pure helpers are re-imported by
+ * the test suite from `dist/content.js` and never touch `document` at module
  * scope, so importing them in Node is safe.
  */
 
+import { mountAssigneeCombo, type AssigneeCombo } from './assignee-combo.js';
+
 /**
- * chrome.i18n wrapper. This file cannot import `i18n.ts`: MV3 injected scripts
- * are classic scripts, so the helper is duplicated here by necessity.
+ * chrome.i18n wrapper, kept local so a missing locale never breaks the picker.
  */
 function t(key: string, subs?: string[]): string {
   try {
@@ -597,15 +598,7 @@ function mountCard(input: CardInput): void {
     <label class="field"><span>${t('card_note')}</span><textarea class="note" rows="2" placeholder="${t('card_note_ph')}"></textarea></label>
     <label class="field"><span>${t('card_accept')}</span><textarea class="acceptance" rows="2" placeholder="${t('card_accept_ph')}"></textarea></label>
     <div class="field"><span>${t('card_assignee')}</span>
-      <div class="assignee">
-        <button class="assignee-btn" type="button" aria-haspopup="listbox" aria-expanded="false">
-          <span class="assignee-value">${t('card_unassigned')}</span><span class="assignee-caret">▾</span>
-        </button>
-        <div class="assignee-menu" hidden>
-          <input class="assignee-search" type="text" placeholder="${t('card_search_ph')}" autocomplete="off" spellcheck="false" />
-          <div class="assignee-list" role="listbox" aria-label="${t('card_assignee')}"></div>
-        </div>
-      </div>
+      <div class="assignee"></div>
       <em class="assignee-hint"></em>
     </div>
     <div class="actions">
@@ -628,11 +621,7 @@ function mountCard(input: CardInput): void {
   const shotEl = query<HTMLImageElement>('.shot');
   const noteEl = query<HTMLTextAreaElement>('.note');
   const acceptanceEl = query<HTMLTextAreaElement>('.acceptance');
-  const assigneeBtn = query<HTMLButtonElement>('.assignee-btn');
-  const assigneeValue = query<HTMLElement>('.assignee-value');
-  const assigneeMenu = query<HTMLDivElement>('.assignee-menu');
-  const assigneeSearch = query<HTMLInputElement>('.assignee-search');
-  const assigneeList = query<HTMLDivElement>('.assignee-list');
+  const assigneeHost = query<HTMLDivElement>('.assignee');
   const assigneeHint = query<HTMLElement>('.assignee-hint');
   const fileBtn = query<HTMLButtonElement>('.file');
   const editorBtn = query<HTMLButtonElement>('.editor');
@@ -660,94 +649,12 @@ function mountCard(input: CardInput): void {
     }
   }
 
-  let participants: Participant[] = [];
-  let visible: Participant[] = [];
-  let picked: Participant | null = null;
-  let activeOption = 0;
+  let combo: AssigneeCombo<Participant> | null = null;
   let filed = false;
   let busy = false;
 
-  const labelOf = (participant: Participant): string => `${participant.name}（${participant.type}）`;
-
-  function renderOptions(): void {
-    const term = assigneeSearch.value.trim().toLowerCase();
-    visible = term
-      ? participants.filter((participant) =>
-          `${participant.name} ${participant.type}`.toLowerCase().includes(term),
-        )
-      : participants.slice();
-    activeOption = Math.max(0, Math.min(activeOption, visible.length - 1));
-    assigneeList.textContent = '';
-    if (!visible.length) {
-      const empty = document.createElement('div');
-      empty.className = 'assignee-empty';
-      empty.textContent = participants.length ? t('card_no_match') : t('card_no_assignees');
-      assigneeList.append(empty);
-      return;
-    }
-    visible.forEach((participant, index) => {
-      const option = document.createElement('button');
-      option.type = 'button';
-      option.className = 'assignee-option' + (index === activeOption ? ' active' : '');
-      option.dataset.index = String(index);
-      option.setAttribute('role', 'option');
-      option.setAttribute('aria-selected', String(participant === picked));
-      const mark = document.createElement('span');
-      mark.className = 'assignee-mark';
-      mark.textContent = '✓';
-      const name = document.createElement('span');
-      name.className = 'assignee-name';
-      name.textContent = labelOf(participant);
-      option.append(mark, name);
-      assigneeList.append(option);
-    });
-  }
-
-  /** The menu floats above the card: the card itself scrolls and would clip it. */
-  function positionMenu(): void {
-    const rect = assigneeBtn.getBoundingClientRect();
-    const width = Math.min(rect.width, window.innerWidth - 16);
-    assigneeMenu.style.width = `${width}px`;
-    assigneeMenu.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))}px`;
-    const below = window.innerHeight - rect.bottom - 12;
-    const above = rect.top - 12;
-    const height = Math.max(140, Math.min(252, Math.max(below, above)));
-    assigneeMenu.style.maxHeight = `${height}px`;
-    if (below >= 150 || below >= above) {
-      assigneeMenu.style.top = `${rect.bottom + 6}px`;
-      assigneeMenu.style.bottom = '';
-    } else {
-      assigneeMenu.style.top = '';
-      assigneeMenu.style.bottom = `${window.innerHeight - rect.top + 6}px`;
-    }
-  }
-
-  function openMenu(): void {
-    if (!participants.length) return;
-    assigneeSearch.value = '';
-    activeOption = Math.max(0, participants.indexOf(picked as Participant));
-    renderOptions();
-    assigneeMenu.hidden = false;
-    assigneeBtn.setAttribute('aria-expanded', 'true');
-    positionMenu();
-    assigneeSearch.focus();
-  }
-
-  function closeMenu(): void {
-    if (assigneeMenu.hidden) return;
-    assigneeMenu.hidden = true;
-    assigneeBtn.setAttribute('aria-expanded', 'false');
-  }
-
-  function pick(participant: Participant): void {
-    picked = participant;
-    assigneeValue.textContent = labelOf(participant);
-    closeMenu();
-    assigneeBtn.focus();
-  }
-
   function selectedAssignee(): Participant | null {
-    return picked;
+    return combo?.selected() ?? null;
   }
 
   function close(saveDraft: boolean): void {
@@ -758,7 +665,7 @@ function mountCard(input: CardInput): void {
       draft.acceptance = acceptanceEl.value;
     }
     window.removeEventListener('keydown', onCardKey, true);
-    window.removeEventListener('resize', closeMenu);
+    combo?.destroy();
     host.remove();
     if (cardHost === host) cardHost = null;
   }
@@ -827,9 +734,9 @@ function mountCard(input: CardInput): void {
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation();
-      if (!assigneeMenu.hidden) {
-        closeMenu();
-        assigneeBtn.focus();
+      if (combo?.isOpen()) {
+        combo.close();
+        combo.button.focus();
         return;
       }
       close(true);
@@ -871,56 +778,21 @@ function mountCard(input: CardInput): void {
   });
   closeBtn.addEventListener('click', () => close(true));
 
-  assigneeBtn.addEventListener('click', () => {
-    if (assigneeMenu.hidden) openMenu();
-    else closeMenu();
-  });
-  assigneeSearch.addEventListener('input', () => {
-    activeOption = 0;
-    renderOptions();
-  });
-  assigneeList.addEventListener('click', (event) => {
-    const option = (event.target as Element | null)?.closest('.assignee-option') as HTMLElement | null;
-    if (!option) return;
-    const participant = visible[Number(option.dataset.index)];
-    if (participant) pick(participant);
-  });
-  assigneeMenu.addEventListener('keydown', (event) => {
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      if (!visible.length) return;
-      event.preventDefault();
-      const step = event.key === 'ArrowDown' ? 1 : -1;
-      activeOption = (activeOption + step + visible.length) % visible.length;
-      renderOptions();
-      (assigneeList.querySelector('.assignee-option.active') as HTMLElement | null)?.scrollIntoView({
-        block: 'nearest',
-      });
-      return;
-    }
-    if (event.key === 'Enter') {
-      const participant = visible[activeOption];
-      if (!participant) return;
-      event.preventDefault();
-      event.stopPropagation();
-      pick(participant);
-    }
-  });
-  // A click anywhere else in the card, a scroll or a resize collapses the menu.
-  card.addEventListener(
-    'click',
-    (event) => {
-      if (assigneeMenu.hidden) return;
-      if ((event.target as Element | null)?.closest('.assignee')) return;
-      closeMenu();
+  combo = mountAssigneeCombo<Participant>(assigneeHost, {
+    texts: {
+      search: t('card_search_ph'),
+      noMatch: t('card_no_match'),
+      empty: t('card_no_assignees'),
+      clear: t('card_unassigned'),
+      loading: t('card_assignee_loading'),
+      count: (total) => t('card_count', [String(total)]),
+      none: t('card_none'),
     },
-    true,
-  );
-  card.addEventListener('scroll', closeMenu, { passive: true });
-  window.addEventListener('resize', closeMenu);
+    hint: assigneeHint,
+    ariaLabel: t('card_assignee'),
+  });
 
   window.addEventListener('keydown', onCardKey, true);
-  assigneeHint.textContent = t('card_assignee_loading');
-
   noteEl.focus();
 
   // Assignees load in the background: a missing roster must never block filing.
@@ -930,15 +802,14 @@ function mountCard(input: CardInput): void {
         | { ok?: boolean; participants?: Participant[]; error?: string }
         | undefined;
       if (result?.ok && Array.isArray(result.participants)) {
-        participants = result.participants;
-        assigneeHint.textContent = participants.length
-          ? t('card_count', [String(participants.length)])
-          : t('card_none');
+        combo?.setParticipants(result.participants);
       } else {
-        assigneeHint.textContent = result?.error ? t('card_assignee_error') : '';
+        combo?.setParticipants([]);
+        if (result?.error) combo?.setHint(t('card_assignee_error'));
       }
     } catch {
-      assigneeHint.textContent = t('card_assignee_error');
+      combo?.setParticipants([]);
+      combo?.setHint(t('card_assignee_error'));
     }
   })();
 }
