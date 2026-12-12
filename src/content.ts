@@ -557,7 +557,7 @@ textarea::placeholder { color: #64748b; }
 }
 .assignee-menu[hidden] { display: none !important; }
 .assignee-search {
-  width: 100%; border: 1px solid rgba(148, 163, 184, .22); background: rgba(2, 6, 23, .75);
+  flex: 0 0 auto; width: 100%; border: 1px solid rgba(148, 163, 184, .22); background: rgba(2, 6, 23, .75);
   color: #e2e8f0; border-radius: 7px; padding: 6px 9px;
   font: 11.5px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif; outline: none;
 }
@@ -565,14 +565,17 @@ textarea::placeholder { color: #64748b; }
 .assignee-search::placeholder { color: #64748b; }
 .assignee-list { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; min-height: 0; }
 .assignee-list::-webkit-scrollbar { width: 8px; }
+.assignee-list::-webkit-scrollbar-track { background: transparent; }
 .assignee-list::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, .28); border-radius: 99px; }
+.assignee-list::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, .45); }
 .assignee-option {
-  display: flex; align-items: center; gap: 6px; width: 100%; padding: 7px 8px;
+  display: flex; align-items: center; gap: 6px; width: 100%; min-height: 30px; padding: 7px 8px;
   border: 0; border-radius: 7px; background: transparent; color: #cbd5e1;
   font: 11.5px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
   text-align: left; cursor: pointer;
 }
 .assignee-option:hover, .assignee-option.active { background: rgba(148, 163, 184, .12); color: #f8fafc; }
+.assignee-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .assignee-option[aria-selected="true"] { color: #f8fafc; }
 .assignee-mark { flex: none; width: 12px; color: #60a5fa; visibility: hidden; }
 .assignee-option[aria-selected="true"] .assignee-mark { visibility: visible; }
@@ -734,7 +737,10 @@ function mountCard(input: CardInput): void {
       const mark = document.createElement('span');
       mark.className = 'assignee-mark';
       mark.textContent = '✓';
-      option.append(mark, document.createTextNode(labelOf(participant)));
+      const name = document.createElement('span');
+      name.className = 'assignee-name';
+      name.textContent = labelOf(participant);
+      option.append(mark, name);
       assigneeList.append(option);
     });
   }
