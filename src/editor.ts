@@ -27,7 +27,7 @@ import {
 import { applyI18n, pickerShortcut, t } from './i18n.js';
 import { renderShortcutSheet } from './shortcuts.js';
 
-type Tool = 'select' | 'rect' | 'arrow' | 'text';
+type Tool = 'rect' | 'arrow' | 'text';
 
 const ANNOTATE_COLOR = '#e5484d';
 
@@ -71,7 +71,7 @@ const toolButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.to
 let current: Capture | null = null;
 let settings: Settings | null = null;
 let baseImage: HTMLImageElement | null = null;
-let tool: Tool = 'select';
+let tool: Tool = 'rect';
 let draft: Annotation | null = null;
 let drawing = false;
 let draftStart = { x: 0, y: 0 };
@@ -290,7 +290,7 @@ function pointerNatural(event: MouseEvent): { x: number; y: number } {
 
 function syncToolActive(): void {
   for (const btn of toolButtons) btn.classList.toggle('active', btn.dataset.tool === tool);
-  nodes.board.style.cursor = tool === 'select' ? 'default' : 'crosshair';
+  nodes.board.style.cursor = 'crosshair';
 }
 
 function cancelText(): void {
@@ -409,11 +409,6 @@ nodes.board.addEventListener('mousedown', (event) => {
 
   selected = -1;
 
-  if (tool === 'select') {
-    renderBoard();
-    return;
-  }
-
   if (tool === 'text') {
     textPos = point;
     openTextField(point);
@@ -488,7 +483,7 @@ nodes.board.addEventListener('mousemove', (event) => {
   } else if (hitAnnotation(point) >= 0) {
     nodes.board.style.cursor = 'move';
   } else {
-    nodes.board.style.cursor = tool === 'select' ? 'default' : 'crosshair';
+    nodes.board.style.cursor = 'crosshair';
   }
 });
 
@@ -604,7 +599,7 @@ nodes.focus.addEventListener('click', () => {
 for (const btn of toolButtons) {
   btn.addEventListener('click', () => {
     const next = btn.dataset.tool;
-    if (next === 'select' || next === 'rect' || next === 'arrow' || next === 'text') {
+    if (next === 'rect' || next === 'arrow' || next === 'text') {
       tool = next;
       selected = -1;
       moving = null;
@@ -677,8 +672,8 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   const key = event.key.toLowerCase();
-  if (key === 'v' || key === 'r' || key === 'a' || key === 't') {
-    tool = key === 'v' ? 'select' : key === 'r' ? 'rect' : key === 'a' ? 'arrow' : 'text';
+  if (key === 'r' || key === 'a' || key === 't') {
+    tool = key === 'r' ? 'rect' : key === 'a' ? 'arrow' : 'text';
     selected = -1;
     moving = null;
     resizing = null;

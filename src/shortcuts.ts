@@ -31,7 +31,7 @@ export function shortcutRows(picker: string): ShortcutRow[] {
     { scope: 'picker', keys: ['Esc'], label: t('shortcut_exit') },
     { scope: 'card', keys: [mod, '↵'], label: t('shortcut_file') },
     { scope: 'card', keys: ['Esc'], label: t('shortcut_close_card') },
-    { scope: 'editor', keys: ['V', 'R', 'A', 'T'], label: t('shortcut_tools') },
+    { scope: 'editor', keys: ['R', 'A', 'T'], label: t('shortcut_tools') },
     { scope: 'editor', keys: ['Delete'], label: t('shortcut_delete') },
     { scope: 'editor', keys: ['Esc'], label: t('shortcut_cancel') },
     { scope: 'editor', keys: ['↵'], label: t('shortcut_commit_text') },
