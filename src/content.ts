@@ -311,7 +311,7 @@ export function start(): void {
   function detach(): void {
     document.removeEventListener('mousemove', onMove, true);
     document.removeEventListener('click', onClick, true);
-    document.removeEventListener('keydown', onKey, true);
+    window.removeEventListener('keydown', onKey, true);
   }
 
   function cleanup(): void {
@@ -411,14 +411,20 @@ export function start(): void {
 
   function onKey(event: KeyboardEvent): void {
     if (event.key === 'Escape') {
+      // The picker must own Esc while it is up: the page below usually binds
+      // Esc to close its own dialog/drawer, and that must not fire behind us.
       event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
       cleanup();
     }
   }
 
   document.addEventListener('mousemove', onMove, true);
   document.addEventListener('click', onClick, true);
-  document.addEventListener('keydown', onKey, true);
+  // Window capture runs before anything the page registers on document or
+  // deeper, so the page never sees the Esc that exits the picker.
+  window.addEventListener('keydown', onKey, true);
   window.addEventListener('blur', () => unhover(nodes), { once: true });
   void showHintOnce(nodes.toast);
 }
@@ -625,7 +631,7 @@ function mountCard(input: CardInput): void {
       draft.note = noteEl.value;
       draft.acceptance = acceptanceEl.value;
     }
-    document.removeEventListener('keydown', onCardKey, true);
+    window.removeEventListener('keydown', onCardKey, true);
     host.remove();
     if (cardHost === host) cardHost = null;
   }
@@ -690,12 +696,14 @@ function mountCard(input: CardInput): void {
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
+      event.stopImmediatePropagation();
       close(true);
       return;
     }
     if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
       event.preventDefault();
       event.stopPropagation();
+      event.stopImmediatePropagation();
       if (filed) {
         close(false);
         start();
@@ -727,7 +735,7 @@ function mountCard(input: CardInput): void {
     start();
   });
   closeBtn.addEventListener('click', () => close(true));
-  document.addEventListener('keydown', onCardKey, true);
+  window.addEventListener('keydown', onCardKey, true);
 
   noteEl.focus();
 

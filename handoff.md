@@ -18,6 +18,7 @@
 | ND-07 | 卡片正文不泄漏绝对仓库路径 | done | p1 | self | `buildDescription()` 只写 repo 展示名，并明确要求 agent 只修改 zeus 当前隔离 worktree；回归测试覆盖绝对 POSIX 路径与执行约束，`npm test` 29/29 | `src/capture.ts`、`tests/capture.test.js` | 2026-12-12 |
 | ND-08 | 交互重构：图标直达选取 + 页面内批注卡 | done | p1 | self | manifest 移除 `default_popup`，图标/Alt+Shift+N/右键菜单统一进 picker，popup 降级为 `options_ui` 设置页；选中后 shadow DOM 批注卡（备注/验收/指派/缩略图）直接建卡，支持「继续选取」连续标注与「编辑器微调」（文本 stage 回 capture）；Esc 分两层：picker 退出、卡片关闭并保留草稿；真机建卡 `b-025`（无截图兜底）、`b-027`（截图落盘 + 路径进正文）均成功，`npm test` 31/31 | `src/manifest.json`、`src/background.ts`、`src/content.ts`、`src/popup.*`、`src/capture.ts` | 2026-12-12 |
 | ND-09 | 批注卡操作区层级 | done | p3 | self | 卡片头部收敛为品牌 + 右上 ✕；「编辑」从头部下沉到 `.actions`，与「建卡」「继续选取」并排；真机截图确认三键一行，`npm test` 31/31 | `src/content.ts` | 2026-12-13 |
+| ND-10 | Esc 归属 nudge | done | p1 | self | 选取态与批注卡的 Esc 改为 `window` capture 监听并停止传播，页面自身 Esc（关详情面板等）不再被误触；Playwright 对照实验：旧版页面收到 1 次、新版 0 次 | `src/content.ts` | 2026-12-13 |
 <!-- /tier:todos -->
 
 ## 当前状态
@@ -106,10 +107,10 @@ ND-01 已于 2026-12-12 联调完成；以下为当时的前置核实结论，�
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-13 | 修 Esc 穿透：选取态与批注卡的 Esc 只 `preventDefault` 没停传播，页面自己的 Esc（关详情面板等）照常触发；改挂 `window` capture 并 `stopPropagation` + `stopImmediatePropagation`。Playwright 对照：旧版页面收到 1 次，新版 0 次 | `94a6a7f` |
 | 2026-12-13 | 页面内批注卡操作区重排：头部只留品牌与右上关闭 ✕，「编辑」入口并入底栏，与建卡 / 继续选取并排 | `56f7c2d` |
 | 2026-12-13 | 选取器退出 ✕ 移到右上角；页面内批注卡的「编辑器」入口先移进卡片头部（紧跟关闭），底栏只留建卡 / 继续选取（本轮再改为并入底栏） | `6885811` |
 | 2026-12-13 | 任意工具下鼠标悬停即可拖动已有批注（矩形/箭头/文字），选中矩形四角可拖拽改尺寸（对角锚定）；文字输入框按 padding/边框与绘制字号校正，光标落在点击像素、回车不跳位 | `2270684` |
-| 2026-12-12 | 批注可选中拖动：新增「选择」工具（默认，V），命中测试支持矩形内部 / 箭头线段 / 文字包围盒，选中显示蓝虚线框+四角把手，拖动整块平移，Delete 删除、Esc 取消选中；Playwright 实测 rect +40/+30、text +60/+40、arrow −50/+45 全部逐像素准确 | `2cf64ba` |
 | 2026-12-12 | 修文字工具输入框不跟点击点：`#textInput` 绝对定位在 `.board-wrap` 上，却只按 canvas 自身矩形算偏移，画布居中留白（示例 44×88px）没算进去；改为叠加 stage 偏移，Playwright 探针实测 delta 1px | `fa33210` |
 
 ## 归档惯例
