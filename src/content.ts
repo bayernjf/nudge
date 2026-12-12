@@ -459,17 +459,22 @@ const CARD_CSS = `
 .card {
   width: 360px;
   max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 48px);
   background: rgba(15, 23, 42, .97);
   color: #e2e8f0;
   border: 1px solid rgba(148, 163, 184, .22);
   border-radius: 16px;
   box-shadow: 0 24px 60px -18px rgba(2, 6, 23, .65), 0 0 0 1px rgba(255, 255, 255, .04) inset;
   font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   animation: nudge-enter .18s ease-out;
 }
+.card::-webkit-scrollbar { width: 8px; }
+.card::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, .28); border-radius: 99px; }
+.card::-webkit-scrollbar-track { background: transparent; }
 @keyframes nudge-enter {
-  from { opacity: 0; transform: translateY(8px) scale(.985); }
+  from { opacity: 0; transform: translateY(-8px) scale(.985); }
   to { opacity: 1; transform: none; }
 }
 .head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 8px; }
@@ -546,7 +551,7 @@ function mountCard(input: CardInput): void {
 
   const host = document.createElement('div');
   host.id = '__nudge_card';
-  host.setAttribute('style', 'all:initial;display:block;position:fixed;right:24px;bottom:24px;z-index:2147483647;');
+  host.setAttribute('style', 'all:initial;display:block;position:fixed;right:24px;top:24px;z-index:2147483647;');
   const shadow = host.attachShadow({ mode: 'open' });
 
   const style = document.createElement('style');
