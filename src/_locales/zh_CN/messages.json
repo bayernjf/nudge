@@ -128,12 +128,6 @@
   "editor_toolbar_aria": {
     "message": "批注工具"
   },
-  "tool_select": {
-    "message": "选择"
-  },
-  "tool_select_title": {
-    "message": "选择并拖动  V"
-  },
   "tool_rect": {
     "message": "框选"
   },
