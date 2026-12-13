@@ -915,6 +915,10 @@ function mountCard(input: CardInput): void {
     ariaLabel: t('card_repo'),
     onChange: (picked) => {
       chosenRepo = picked?.id ?? '';
+      // Same convenience as the editor: one path, re-checked against the list
+      // on every open. `card` cannot import capture.ts, so the key is mirrored.
+      if (picked) void chrome.storage.local.set({ 'nudge.lastRepo': picked.id });
+      else void chrome.storage.local.remove('nudge.lastRepo');
     },
   });
 
@@ -930,6 +934,18 @@ function mountCard(input: CardInput): void {
       }
       const available = (result.repos ?? []).filter((repo) => repo.exists);
       repoCombo?.setParticipants(available.map(repoOption));
+      const stored = (await chrome.storage.local.get(['nudge.lastRepo']))['nudge.lastRepo'] as
+        | string
+        | undefined;
+      const last = (stored ?? '').trim();
+      const previous = last && available.some((repo) => repo.path === last)
+        ? available.find((repo) => repo.path === last)
+        : undefined;
+      if (last && !previous) void chrome.storage.local.remove('nudge.lastRepo');
+      if (previous) {
+        repoCombo?.select(repoOption(previous), { focus: false });
+        chosenRepo = previous.path;
+      }
       repoCombo?.setHint(available.length > 0 ? t('card_repo_hint') : t('card_repo_empty_hint'));
     } catch {
       repoCombo?.setParticipants([]);

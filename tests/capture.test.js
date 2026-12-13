@@ -6,6 +6,7 @@ import {
   DESCRIPTION_LABELS_EN,
   buildDescription,
   boardUrl,
+  initialRepo,
   isResumableCapture,
   readRepos,
   reposUrl,
@@ -199,4 +200,25 @@ test('readRepos reports an unreachable host instead of an empty list', async () 
   const result = await readRepos('http://127.0.0.1:1', 'tok-1');
   assert.equal(result.ok, false);
   assert.equal(result.code, 'unreachable');
+});
+
+const repoRow = (path, exists = true) => ({
+  path,
+  name: path.split('/').at(-1),
+  exists,
+  branch: exists ? 'main' : null,
+  head: exists ? 'abc1234' : null,
+  dirty: exists ? false : null,
+  detail: exists ? '' : 'Path does not exist.',
+});
+
+test('initialRepo honours the previous pick only while it is still offered', () => {
+  const repos = [repoRow('/a/zeus'), repoRow('/b/gone', false)];
+  assert.equal(initialRepo('/a/zeus', repos), '/a/zeus');
+  assert.equal(initialRepo('  /a/zeus  ', repos), '/a/zeus');
+  // Removed from the allow-list, or present but no longer on disk: no default.
+  assert.equal(initialRepo('/b/gone', repos), '');
+  assert.equal(initialRepo('/c/never', repos), '');
+  assert.equal(initialRepo('', repos), '');
+  assert.equal(initialRepo(undefined, repos), '');
 });

@@ -143,6 +143,23 @@ export interface RepoDescriptor {
   detail: string;
 }
 
+/**
+ * The last repo the user filed a card with. One path, not a list: the list is
+ * zeus's job, this is only a convenience default for the next card.
+ */
+export const LAST_REPO_KEY = 'nudge.lastRepo';
+
+/**
+ * Preselect the previous pick only while it is still offered. A repo removed
+ * from `ZEUS_WORKSPACE_ALLOWED_REPOS`, or a path that no longer exists, must not
+ * come back as a silent default — that is exactly how the old local list rotted.
+ */
+export function initialRepo(last: string | null | undefined, repos: readonly RepoDescriptor[]): string {
+  const path = (last ?? '').trim();
+  if (!path) return '';
+  return repos.some((repo) => repo.exists && repo.path === path) ? path : '';
+}
+
 /** The repo allow-list lives on zeus; nudge keeps no copy of its own. */
 export function reposUrl(baseUrl: string): string {
   const base = baseUrl.trim().replace(/\/+$/, '');

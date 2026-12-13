@@ -16,6 +16,8 @@ import {
   boardUrl,
   buildDescription,
   descriptionLabels,
+  initialRepo,
+  LAST_REPO_KEY,
   loadCapture,
   loadSettings,
   saveCapture,
@@ -844,6 +846,10 @@ function mountRepoCombo(): void {
     ariaLabel: t('editor_field_repo'),
     onChange: (picked) => {
       chosenRepo = picked?.id ?? '';
+      // Remembering is a convenience, never a source of truth: the next open
+      // still re-reads the allow-list before honouring this path.
+      if (picked) void chrome.storage.local.set({ [LAST_REPO_KEY]: picked.id });
+      else void chrome.storage.local.remove(LAST_REPO_KEY);
     },
   });
   void loadRepos();
@@ -868,6 +874,16 @@ async function loadRepos(): Promise<void> {
     }
     const available = (result.repos ?? []).filter((repo) => repo.exists);
     repoCombo.setParticipants(available.map(repoOption));
+    const last = (await chrome.storage.local.get([LAST_REPO_KEY]))[LAST_REPO_KEY] as string | undefined;
+    const initial = initialRepo(last, available);
+    if (last && !initial) void chrome.storage.local.remove(LAST_REPO_KEY);
+    if (initial) {
+      const found = available.find((repo) => repo.path === initial);
+      if (found) {
+        repoCombo.select(repoOption(found), { focus: false });
+        chosenRepo = initial;
+      }
+    }
     repoCombo.setHint(available.length > 0 ? t('card_repo_hint') : t('card_repo_empty_hint'));
   } catch {
     repoCombo.setParticipants([]);
