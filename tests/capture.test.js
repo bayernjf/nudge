@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
 
 import {
   DESCRIPTION_LABELS_EN,
   buildDescription,
   boardUrl,
   isResumableCapture,
-  normalizeRepos,
-  promoteRepo,
+  readRepos,
+  reposUrl,
   shotFileName,
   titleFor,
 } from '../dist/capture.js';
@@ -137,16 +138,65 @@ test('buildDescription follows the chosen language', () => {
   assert.equal(en.includes('：'), false);
 });
 
-test('normalizeRepos seeds from the legacy default and de-duplicates', () => {
-  assert.deepEqual(normalizeRepos(undefined, ''), []);
-  assert.deepEqual(normalizeRepos([], '/a/zeus'), ['/a/zeus']);
-  assert.deepEqual(normalizeRepos([' /a/zeus ', '/b/bayjf', '/a/zeus'], '/b/bayjf'), [
-    '/b/bayjf',
-    '/a/zeus',
-  ]);
+test('reposUrl points at the zeus allow-list and tolerates trailing slashes', () => {
+  assert.equal(reposUrl('http://127.0.0.1:8792'), 'http://127.0.0.1:8792/api/v1/apollo/repos');
+  assert.equal(reposUrl('http://127.0.0.1:8792///'), 'http://127.0.0.1:8792/api/v1/apollo/repos');
+  assert.equal(reposUrl(''), 'http://127.0.0.1:8787/api/v1/apollo/repos');
 });
 
-test('promoteRepo moves the pick to the head', () => {
-  assert.deepEqual(promoteRepo(['/a/zeus', '/b/bayjf'], '/b/bayjf'), ['/b/bayjf', '/a/zeus']);
-  assert.deepEqual(promoteRepo(['/a/zeus'], '/c/new'), ['/c/new', '/a/zeus']);
+async function withServer(handler, run) {
+  const server = createServer(handler);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  try {
+    return await run(`http://127.0.0.1:${port}`);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+
+test('readRepos sends the bearer and keeps non-existent paths', async () => {
+  const seen = [];
+  const body = JSON.stringify({
+    repos: [
+      { path: '/a/zeus', name: 'zeus', exists: true, branch: 'dev', head: 'abc', dirty: true, detail: '' },
+      { path: '/gone', name: 'gone', exists: false, branch: null, head: null, dirty: null, detail: 'Path does not exist.' },
+    ],
+  });
+  await withServer(
+    (req, res) => {
+      seen.push({ url: req.url, auth: req.headers.authorization });
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(body);
+    },
+    async (base) => {
+      const result = await readRepos(base, 'tok-1');
+      assert.equal(result.ok, true);
+      assert.equal(result.repos.length, 2);
+      assert.equal(result.repos[1].exists, false);
+    },
+  );
+  assert.deepEqual(seen, [{ url: '/api/v1/apollo/repos', auth: 'Bearer tok-1' }]);
+});
+
+test('readRepos reports a non-2xx without inventing a list', async () => {
+  await withServer(
+    (_req, res) => {
+      res.writeHead(403, { 'content-type': 'application/json' });
+      res.end('{"error":"unauthorized"}');
+    },
+    async (base) => {
+      const result = await readRepos(base, 'tok-1');
+      assert.equal(result.ok, false);
+      assert.equal(result.code, 'http');
+      assert.equal(result.status, 403);
+      assert.equal(result.repos, undefined);
+    },
+  );
+});
+
+test('readRepos reports an unreachable host instead of an empty list', async () => {
+  const result = await readRepos('http://127.0.0.1:1', 'tok-1');
+  assert.equal(result.ok, false);
+  assert.equal(result.code, 'unreachable');
 });
