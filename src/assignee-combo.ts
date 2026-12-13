@@ -21,8 +21,10 @@ export interface ComboTexts {
   noMatch: string;
   /** The roster came back empty. */
   empty: string;
-  /** Row that clears the current choice; also the empty-trigger label. */
+  /** Row that clears the current choice. */
   clear: string;
+  /** Trigger label while nothing is picked; defaults to `clear`. */
+  placeholder?: string;
   /** Shown next to the trigger while the roster request is in flight. */
   loading: string;
   /** Shown next to the trigger once the roster arrives. */
@@ -61,6 +63,8 @@ export function mountAssigneeCombo<T extends ComboParticipant = ComboParticipant
   options: AssigneeComboOptions<T>,
 ): AssigneeCombo<T> {
   const { texts, hint } = options;
+  /** "Nothing picked" is a state, not the clear command; hosts may separate them. */
+  const emptyLabel = texts.placeholder ?? texts.clear;
   const label = options.label ?? ((participant: T) => `${participant.name}（${participant.type}）`);
   const doc = host.ownerDocument;
   const win = doc.defaultView ?? window;
@@ -78,7 +82,7 @@ export function mountAssigneeCombo<T extends ComboParticipant = ComboParticipant
 
   const value = doc.createElement('span');
   value.className = 'assignee-value';
-  value.textContent = texts.clear;
+  value.textContent = emptyLabel;
 
   const caret = doc.createElement('span');
   caret.className = 'assignee-caret';
@@ -214,7 +218,7 @@ export function mountAssigneeCombo<T extends ComboParticipant = ComboParticipant
 
   function select(participant: T | null, selectOptions?: { focus?: boolean }): void {
     picked = participant;
-    value.textContent = participant ? label(participant) : texts.clear;
+    value.textContent = participant ? label(participant) : emptyLabel;
     close();
     if (selectOptions?.focus !== false) button.focus();
     options.onChange?.(participant);
@@ -227,7 +231,7 @@ export function mountAssigneeCombo<T extends ComboParticipant = ComboParticipant
     const held = picked;
     if (held) {
       picked = next.find((item) => item.id === held.id && item.type === held.type) ?? null;
-      value.textContent = picked ? label(picked) : texts.clear;
+      value.textContent = picked ? label(picked) : emptyLabel;
     }
     setHint(next.length ? texts.count(next.length) : texts.none);
     if (!menu.hidden) render();

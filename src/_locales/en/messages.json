@@ -59,6 +59,12 @@
   "card_repo": {
     "message": "Repo"
   },
+  "card_repo_placeholder": {
+    "message": "Pick a repo"
+  },
+  "card_repo_search": {
+    "message": "Search repos"
+  },
   "card_no_repos": {
     "message": "No repos in the zeus allow-list"
   },

@@ -59,6 +59,12 @@
   "card_repo": {
     "message": "仓库"
   },
+  "card_repo_placeholder": {
+    "message": "选择仓库"
+  },
+  "card_repo_search": {
+    "message": "搜索仓库"
+  },
   "card_no_repos": {
     "message": "zeus 的允许列表里没有仓库"
   },

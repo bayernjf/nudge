@@ -902,10 +902,11 @@ function mountCard(input: CardInput): void {
 
   repoCombo = mountAssigneeCombo<Participant>(repoHost, {
     texts: {
-      search: t('card_search_ph'),
+      search: t('card_repo_search'),
       noMatch: t('card_no_match'),
       empty: t('card_no_repos'),
       clear: t('card_repo_none'),
+      placeholder: t('card_repo_placeholder'),
       loading: t('card_repo_loading'),
       count: (total) => t('card_count', [String(total)]),
       none: t('card_none'),

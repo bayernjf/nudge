@@ -833,10 +833,11 @@ function repoOption(repo: RepoDescriptor): RepoOption {
 function mountRepoCombo(): void {
   repoCombo = mountAssigneeCombo<RepoOption>(nodes.repo, {
     texts: {
-      search: t('card_search_ph'),
+      search: t('card_repo_search'),
       noMatch: t('card_no_match'),
       empty: t('card_no_repos'),
       clear: t('card_repo_none'),
+      placeholder: t('card_repo_placeholder'),
       loading: t('card_repo_loading'),
       count: (total) => t('card_count', [String(total)]),
       none: t('card_none'),
