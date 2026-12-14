@@ -59,17 +59,32 @@
   "card_repo": {
     "message": "仓库"
   },
+  "card_repo_placeholder": {
+    "message": "选择仓库"
+  },
+  "card_repo_search": {
+    "message": "搜索仓库"
+  },
   "card_no_repos": {
-    "message": "还没有常用仓库，先去设置里添加"
+    "message": "zeus 的允许列表里没有仓库"
   },
   "card_repo_none": {
-    "message": "用默认仓库"
+    "message": "清除选择"
   },
   "card_repo_hint": {
-    "message": "改选会置顶，下次默认用它"
+    "message": "列表来自 zeus 的仓库允许列表"
   },
   "card_repo_empty_hint": {
-    "message": "在设置里添加常用仓库"
+    "message": "zeus 的允许列表里没有可用仓库"
+  },
+  "card_repo_loading": {
+    "message": "正在读取仓库…"
+  },
+  "card_repo_error": {
+    "message": "拉不到仓库列表，检查连接设置"
+  },
+  "card_repo_required": {
+    "message": "先选一个仓库再建卡"
   },
   "card_search_ph": {
     "message": "搜索名字或角色"
@@ -239,10 +254,10 @@
   "editor_saving": {
     "message": "保存截图…"
   },
-
   "editor_save_failed": {
     "message": "保存失败，草稿没写进浏览器存储。请先复制内容，再关闭。"
-  },  "editor_submitting": {
+  },
+  "editor_submitting": {
     "message": "提交中…"
   },
   "editor_created": {
@@ -311,12 +326,6 @@
   "popup_zeus_token": {
     "message": "zeus token"
   },
-  "popup_repos": {
-    "message": "常用仓库"
-  },
-  "popup_repos_ph": {
-    "message": "一行一个仓库路径，第一行作为默认；在卡片里改选会把该项置顶"
-  },
   "popup_auto_board": {
     "message": "建卡成功后自动打开看板"
   },
@@ -337,6 +346,9 @@
   },
   "err_no_token": {
     "message": "未配置 zeus token，请先在扩展设置里填写"
+  },
+  "err_repo_required": {
+    "message": "没有选择仓库，卡片未创建"
   },
   "err_unreachable": {
     "message": "连不上 zeus：$1"

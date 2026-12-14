@@ -21,10 +21,12 @@ import {
   loadCapture,
   loadSettings,
   saveCapture,
+  readRepos,
   shotFileName,
   type CardPayload,
   type Capture,
   type ParticipantRef,
+  type RepoDescriptor,
 } from './capture.js';
 
 /** Inject the MAIN-world probe first, then the picker shim. */
@@ -261,6 +263,11 @@ interface ListParticipantsMessage {
   type: 'nudge.list-participants';
 }
 
+/** The repo allow-list lives on zeus, so every card surface asks the worker. */
+interface ListReposMessage {
+  type: 'nudge.list-repos';
+}
+
 interface StartPickerMessage {
   type: 'nudge.start-picker';
 }
@@ -310,6 +317,7 @@ interface OpenSettingsMessage {
 type IncomingMessage =
   | CreateCardMessage
   | ListParticipantsMessage
+  | ListReposMessage
   | StartPickerMessage
   | GetShortcutMessage
   | CaptureMessage
@@ -322,6 +330,31 @@ interface ParticipantsResult {
   ok: boolean;
   participants?: ParticipantRef[];
   error?: string;
+}
+
+interface ReposResult {
+  ok: boolean;
+  repos?: RepoDescriptor[];
+  error?: string;
+}
+
+/**
+ * Read `GET /api/v1/apollo/repos`. nudge keeps no repo list of its own: the
+ * allow-list is zeus's `ZEUS_WORKSPACE_ALLOWED_REPOS`, and a second copy in
+ * extension storage drifted from it within a day.
+ */
+async function listRepos(): Promise<ReposResult> {
+  const settings = await loadSettings();
+  if (!settings.zeusToken) {
+    return { ok: false, error: t('err_no_token') };
+  }
+
+  const result = await readRepos(settings.zeusBaseUrl, settings.zeusToken);
+  if (result.ok) return { ok: true, repos: result.repos ?? [] };
+  if (result.code === 'unreachable') {
+    return { ok: false, error: t('err_unreachable', [result.detail ?? '']) };
+  }
+  return { ok: false, error: t('err_http', [String(result.status ?? ''), (result.detail ?? '').slice(0, 300)]) };
 }
 
 async function listParticipants(): Promise<ParticipantsResult> {
@@ -353,6 +386,12 @@ async function createCard(payload: CardPayload): Promise<{ ok: boolean; id?: str
   const settings = await loadSettings();
   if (!settings.zeusToken) {
     return { ok: false, error: t('err_no_token') };
+  }
+
+  // A card without a repo cannot be run: the agent has nowhere to work. The
+  // gate is here as well as in the UI so a stale page cannot file one.
+  if (!(payload.repo ?? '').trim()) {
+    return { ok: false, error: t('err_repo_required') };
   }
 
   // zeus whitelists the fields it keeps; repo and the screenshot path travel
@@ -423,9 +462,9 @@ async function fileCardFromLastCapture(input: FileCardMessage['payload']): Promi
   // Keep the typed text on the capture so "在编辑器中微调" opens with it.
   await saveCapture({ ...capture, note: input.note, acceptance: input.acceptance });
 
-  const settings = await loadSettings();
+  const repo = (input.repo ?? '').trim();
+  if (!repo) return { ok: false, error: t('err_repo_required') };
   const shotPath = await persistShot(capture.screenshot, capture);
-  const repo = (input.repo ?? '').trim() || settings.defaultRepo;
   const payload = buildInlineCard(
     capture,
     input.note,
@@ -504,6 +543,17 @@ chrome.runtime.onMessage.addListener((message: IncomingMessage, sender, sendResp
     void (async () => {
       try {
         sendResponse(await listParticipants());
+      } catch (error) {
+        sendResponse({ ok: false, error: String(error) });
+      }
+    })();
+    return true;
+  }
+
+  if (message?.type === 'nudge.list-repos') {
+    void (async () => {
+      try {
+        sendResponse(await listRepos());
       } catch (error) {
         sendResponse({ ok: false, error: String(error) });
       }

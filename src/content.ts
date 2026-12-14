@@ -9,6 +9,8 @@
  */
 
 import { mountAssigneeCombo, type AssigneeCombo } from './assignee-combo.js';
+// Type-only: erased at compile time, so the injected bundle gains no dependency.
+import type { RepoDescriptor } from './capture.js';
 
 /**
  * chrome.i18n wrapper, kept local so a missing locale never breaks the picker.
@@ -777,6 +779,11 @@ function mountCard(input: CardInput): void {
       noteEl.focus();
       return;
     }
+    if (!chosenRepo.trim()) {
+      setCardStatus(statusEl, t('card_repo_required'), 'err');
+      repoCombo?.button.focus();
+      return;
+    }
     setBusy(true);
     setCardStatus(statusEl, t('card_filing'));
     try {
@@ -877,44 +884,30 @@ function mountCard(input: CardInput): void {
   closeBtn.addEventListener('click', () => close(true));
 
   /**
-   * Repo picker. Mirrors `normalizeRepos` in capture.ts without importing it,
-   * so the content bundle keeps its single dependency.
+   * Repo picker. The list comes from zeus (`GET /api/v1/apollo/repos`) through
+   * the worker — the content bundle keeps its single dependency and never talks
+   * to zeus itself. Nothing is cached: a stale local list would hide a repo that
+   * was removed from the allow-list.
    */
   let chosenRepo = '';
-  let repoPaths: string[] = [];
-  const repoBase = (path: string): string =>
-    path.trim().split(/[\\/]+/).filter(Boolean).at(-1) || path.trim();
-  const repoOption = (path: string): Participant => ({ type: 'repo', id: path, name: repoBase(path) });
-  const readRepos = (raw: { repos?: string[]; defaultRepo?: string } | undefined): string[] => {
-    const out: string[] = [];
-    const push = (value: string | undefined): void => {
-      const trimmed = (value ?? '').trim();
-      if (trimmed && !out.includes(trimmed)) out.push(trimmed);
-    };
-    push(raw?.defaultRepo);
-    for (const path of raw?.repos ?? []) push(path);
-    return out;
+  const repoLabel = (repo: RepoDescriptor): string => {
+    const branch = repo.branch ? ` · ${repo.branch}` : '';
+    return `${repo.name}${branch}${repo.dirty ? ' · 有未提交改动' : ''}`;
   };
-  /** Picking a repo makes it the default; the list keeps it on top. */
-  const rememberRepo = (path: string): void => {
-    void (async () => {
-      const stored = (await chrome.storage.local.get(['nudge.settings'])) as Record<string, unknown>;
-      const current = (stored['nudge.settings'] ?? {}) as Record<string, unknown>;
-      const repos = readRepos({ repos: [path, ...repoPaths], defaultRepo: '' });
-      repoPaths = repos;
-      await chrome.storage.local.set({
-        'nudge.settings': { ...current, repos, defaultRepo: repos[0] ?? '' },
-      });
-    })();
-  };
+  const repoOption = (repo: RepoDescriptor): Participant => ({
+    type: 'repo',
+    id: repo.path,
+    name: repoLabel(repo),
+  });
 
   repoCombo = mountAssigneeCombo<Participant>(repoHost, {
     texts: {
-      search: t('card_search_ph'),
+      search: t('card_repo_search'),
       noMatch: t('card_no_match'),
       empty: t('card_no_repos'),
       clear: t('card_repo_none'),
-      loading: '',
+      placeholder: t('card_repo_placeholder'),
+      loading: t('card_repo_loading'),
       count: (total) => t('card_count', [String(total)]),
       none: t('card_none'),
     },
@@ -922,27 +915,42 @@ function mountCard(input: CardInput): void {
     hint: repoHint,
     ariaLabel: t('card_repo'),
     onChange: (picked) => {
-      chosenRepo = picked?.id ?? repoPaths[0] ?? '';
-      if (picked) rememberRepo(picked.id);
+      chosenRepo = picked?.id ?? '';
+      // Same convenience as the editor: one path, re-checked against the list
+      // on every open. `card` cannot import capture.ts, so the key is mirrored.
+      if (picked) void chrome.storage.local.set({ 'nudge.lastRepo': picked.id });
+      else void chrome.storage.local.remove('nudge.lastRepo');
     },
   });
 
   void (async () => {
     try {
-      const stored = (await chrome.storage.local.get(['nudge.settings'])) as Record<string, unknown>;
-      const raw = stored['nudge.settings'] as { repos?: string[]; defaultRepo?: string } | undefined;
-      repoPaths = readRepos(raw);
-      repoCombo?.setParticipants(repoPaths.map(repoOption));
-      const [firstRepo] = repoPaths;
-      if (firstRepo) {
-        repoCombo?.select(repoOption(firstRepo), { focus: false });
-        chosenRepo = firstRepo;
-        repoCombo?.setHint(t('card_repo_hint'));
-      } else {
-        repoCombo?.setHint(t('card_repo_empty_hint'));
+      const result = (await chrome.runtime.sendMessage({ type: 'nudge.list-repos' })) as
+        | { ok?: boolean; repos?: RepoDescriptor[] }
+        | undefined;
+      if (!result?.ok) {
+        repoCombo?.setParticipants([]);
+        repoCombo?.setHint(t('card_repo_error'));
+        return;
       }
+      const available = (result.repos ?? []).filter((repo) => repo.exists);
+      repoCombo?.setParticipants(available.map(repoOption));
+      const stored = (await chrome.storage.local.get(['nudge.lastRepo']))['nudge.lastRepo'] as
+        | string
+        | undefined;
+      const last = (stored ?? '').trim();
+      const previous = last && available.some((repo) => repo.path === last)
+        ? available.find((repo) => repo.path === last)
+        : undefined;
+      if (last && !previous) void chrome.storage.local.remove('nudge.lastRepo');
+      if (previous) {
+        repoCombo?.select(repoOption(previous), { focus: false });
+        chosenRepo = previous.path;
+      }
+      repoCombo?.setHint(available.length > 0 ? t('card_repo_hint') : t('card_repo_empty_hint'));
     } catch {
-      repoCombo?.setHint(t('card_repo_empty_hint'));
+      repoCombo?.setParticipants([]);
+      repoCombo?.setHint(t('card_repo_error'));
     }
   })();
 

@@ -59,17 +59,32 @@
   "card_repo": {
     "message": "Repo"
   },
+  "card_repo_placeholder": {
+    "message": "Pick a repo"
+  },
+  "card_repo_search": {
+    "message": "Search repos"
+  },
   "card_no_repos": {
-    "message": "No repos yet — add them in settings"
+    "message": "No repos in the zeus allow-list"
   },
   "card_repo_none": {
-    "message": "Use the default repo"
+    "message": "Clear selection"
   },
   "card_repo_hint": {
-    "message": "Picking another pins it to the top for next time"
+    "message": "List comes from the zeus repo allow-list"
   },
   "card_repo_empty_hint": {
-    "message": "Add repos in settings"
+    "message": "The zeus allow-list has no usable repo"
+  },
+  "card_repo_loading": {
+    "message": "Loading repos…"
+  },
+  "card_repo_error": {
+    "message": "Could not load the repo list; check the connection settings"
+  },
+  "card_repo_required": {
+    "message": "Pick a repo before filing"
   },
   "card_search_ph": {
     "message": "Search name or role"
@@ -239,10 +254,10 @@
   "editor_saving": {
     "message": "Saving screenshot…"
   },
-
   "editor_save_failed": {
     "message": "Save failed: the draft never reached browser storage. Copy it before closing."
-  },  "editor_submitting": {
+  },
+  "editor_submitting": {
     "message": "Submitting…"
   },
   "editor_created": {
@@ -311,12 +326,6 @@
   "popup_zeus_token": {
     "message": "zeus token"
   },
-  "popup_repos": {
-    "message": "Repos"
-  },
-  "popup_repos_ph": {
-    "message": "One repo path per line; the first line is the default. Picking another on a card moves it to the top."
-  },
   "popup_auto_board": {
     "message": "Open the board after a card is filed"
   },
@@ -337,6 +346,9 @@
   },
   "err_no_token": {
     "message": "No zeus token yet — fill it in the extension settings"
+  },
+  "err_repo_required": {
+    "message": "No repo picked; the card was not created"
   },
   "err_unreachable": {
     "message": "Cannot reach zeus: $1"

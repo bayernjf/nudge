@@ -16,17 +16,16 @@ import {
   boardUrl,
   buildDescription,
   descriptionLabels,
+  initialRepo,
+  LAST_REPO_KEY,
   loadCapture,
   loadSettings,
-  normalizeRepos,
-  repoBase,
-  promoteRepo,
   saveCapture,
-  saveSettings,
   shotFileName,
   titleFor,
   type Capture,
   type ParticipantRef,
+  type RepoDescriptor,
   type Settings,
 } from './capture.js';
 import { applyI18n, pickerShortcut, t } from './i18n.js';
@@ -805,64 +804,91 @@ interface RepoOption {
   type: string;
   id: string;
   name: string;
+  branch: string | null;
+  dirty: boolean | null;
 }
 let repoCombo: AssigneeCombo<RepoOption> | null = null;
-/** Repo picked on this card; empty means "use the default from settings". */
+/**
+ * Repo picked on this card. Deliberately empty until the user chooses one: a
+ * card with no repo cannot run, and pre-picking the first entry turned "did you
+ * mean this repo?" into a silent default.
+ */
 let chosenRepo = '';
-let repoPaths: string[] = [];
 
-function repoOption(path: string): RepoOption {
-  return { type: 'repo', id: path, name: repoBase(path) };
+function repoLabel(repo: RepoDescriptor): string {
+  const branch = repo.branch ? ` · ${repo.branch}` : '';
+  return `${repo.name}${branch}${repo.dirty ? ' · 有未提交改动' : ''}`;
 }
 
-/** Same order as the settings read: default first, then the rest. */
-function readRepos(raw: { repos?: string[]; defaultRepo?: string } | undefined): string[] {
-  return normalizeRepos(raw?.repos, raw?.defaultRepo ?? '');
-}
-
-/** Picking a repo makes it the default, and the settings keep it on top. */
-function rememberRepo(path: string): void {
-  void (async () => {
-    const current = await loadSettings();
-    repoPaths = promoteRepo(repoPaths, path);
-    await saveSettings({ ...current, repos: repoPaths, defaultRepo: repoPaths[0] ?? '' });
-  })();
+function repoOption(repo: RepoDescriptor): RepoOption {
+  return {
+    type: 'repo',
+    id: repo.path,
+    name: repoLabel(repo),
+    branch: repo.branch,
+    dirty: repo.dirty,
+  };
 }
 
 function mountRepoCombo(): void {
   repoCombo = mountAssigneeCombo<RepoOption>(nodes.repo, {
     texts: {
-      search: t('card_search_ph'),
+      search: t('card_repo_search'),
       noMatch: t('card_no_match'),
       empty: t('card_no_repos'),
       clear: t('card_repo_none'),
-      loading: '',
+      placeholder: t('card_repo_placeholder'),
+      loading: t('card_repo_loading'),
       count: (total) => t('card_count', [String(total)]),
       none: t('card_none'),
     },
-    label: (participant) => participant.name,
+    label: (repo) => repo.name,
     hint: nodes.repoHint,
     ariaLabel: t('editor_field_repo'),
     onChange: (picked) => {
-      chosenRepo = picked?.id ?? repoPaths[0] ?? '';
-      if (picked) rememberRepo(picked.id);
+      chosenRepo = picked?.id ?? '';
+      // Remembering is a convenience, never a source of truth: the next open
+      // still re-reads the allow-list before honouring this path.
+      if (picked) void chrome.storage.local.set({ [LAST_REPO_KEY]: picked.id });
+      else void chrome.storage.local.remove(LAST_REPO_KEY);
     },
   });
   void loadRepos();
 }
 
+/**
+ * Ask the worker for zeus's allow-list. Nothing is cached locally: a repo that
+ * was removed from `ZEUS_WORKSPACE_ALLOWED_REPOS` must disappear from the picker
+ * on the next open, and an unreachable zeus must be visible rather than papered
+ * over with a stale list.
+ */
 async function loadRepos(): Promise<void> {
   if (!repoCombo) return;
-  const current = await loadSettings();
-  repoPaths = readRepos(current);
-  repoCombo.setParticipants(repoPaths.map(repoOption));
-  const [firstRepo] = repoPaths;
-  if (firstRepo) {
-    repoCombo.select(repoOption(firstRepo), { focus: false });
-    chosenRepo = firstRepo;
-    repoCombo.setHint(t('card_repo_hint'));
-  } else {
-    repoCombo.setHint(t('card_repo_empty_hint'));
+  try {
+    const result = (await chrome.runtime.sendMessage({ type: 'nudge.list-repos' })) as
+      | { ok?: boolean; repos?: RepoDescriptor[] }
+      | undefined;
+    if (!result?.ok) {
+      repoCombo.setParticipants([]);
+      repoCombo.setHint(t('card_repo_error'));
+      return;
+    }
+    const available = (result.repos ?? []).filter((repo) => repo.exists);
+    repoCombo.setParticipants(available.map(repoOption));
+    const last = (await chrome.storage.local.get([LAST_REPO_KEY]))[LAST_REPO_KEY] as string | undefined;
+    const initial = initialRepo(last, available);
+    if (last && !initial) void chrome.storage.local.remove(LAST_REPO_KEY);
+    if (initial) {
+      const found = available.find((repo) => repo.path === initial);
+      if (found) {
+        repoCombo.select(repoOption(found), { focus: false });
+        chosenRepo = initial;
+      }
+    }
+    repoCombo.setHint(available.length > 0 ? t('card_repo_hint') : t('card_repo_empty_hint'));
+  } catch {
+    repoCombo.setParticipants([]);
+    repoCombo.setHint(t('card_repo_error'));
   }
 }
 
@@ -993,7 +1019,12 @@ async function syncSourcePage(): Promise<void> {
 
 async function submit(capture: Capture, cfg: Settings): Promise<void> {
   const note = nodes.note.value;
-  const repo = (chosenRepo || cfg.defaultRepo).trim();
+  const repo = chosenRepo.trim();
+  if (!repo) {
+    setStatus(t('card_repo_required'), 'err');
+    repoCombo?.button.focus();
+    return;
+  }
   nodes.file.disabled = true;
 
   setStatus(t('editor_saving'));

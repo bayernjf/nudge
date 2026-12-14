@@ -38,13 +38,6 @@ export interface Capture {
 export interface Settings {
   zeusBaseUrl: string;
   zeusToken: string;
-  /**
-   * Repos offered in the card picker, most recent first. `repos[0]` is the
-   * default, which keeps "recently chosen" and "default" from disagreeing.
-   */
-  repos: string[];
-  /** Mirrors `repos[0]`; kept so older reads and the options field still work. */
-  defaultRepo: string;
   /** Open the zeus board in a new tab once a card has been filed. */
   autoOpenBoard: boolean;
   /**
@@ -132,11 +125,77 @@ export const CAPTURE_KEY = 'nudge.lastCapture';
 export const DEFAULTS: Settings = {
   zeusBaseUrl: 'http://127.0.0.1:8787',
   zeusToken: '',
-  repos: [],
-  defaultRepo: '',
   autoOpenBoard: true,
   autoOpenEditor: false,
 };
+
+/**
+ * One row of `GET /api/v1/apollo/repos` (zeus owns `ZEUS_WORKSPACE_ALLOWED_REPOS`).
+ * A path that does not exist still comes back, flagged, instead of vanishing.
+ */
+export interface RepoDescriptor {
+  path: string;
+  name: string;
+  exists: boolean;
+  branch: string | null;
+  head: string | null;
+  dirty: boolean | null;
+  detail: string;
+}
+
+/**
+ * The last repo the user filed a card with. One path, not a list: the list is
+ * zeus's job, this is only a convenience default for the next card.
+ */
+export const LAST_REPO_KEY = 'nudge.lastRepo';
+
+/**
+ * Preselect the previous pick only while it is still offered. A repo removed
+ * from `ZEUS_WORKSPACE_ALLOWED_REPOS`, or a path that no longer exists, must not
+ * come back as a silent default — that is exactly how the old local list rotted.
+ */
+export function initialRepo(last: string | null | undefined, repos: readonly RepoDescriptor[]): string {
+  const path = (last ?? '').trim();
+  if (!path) return '';
+  return repos.some((repo) => repo.exists && repo.path === path) ? path : '';
+}
+
+/** The repo allow-list lives on zeus; nudge keeps no copy of its own. */
+export function reposUrl(baseUrl: string): string {
+  const base = baseUrl.trim().replace(/\/+$/, '');
+  return `${base || DEFAULTS.zeusBaseUrl}/api/v1/apollo/repos`;
+}
+
+/**
+ * Read the allow-list. Kept free of chrome.* so the worker and the tests share
+ * one implementation: a URL built here, a bearer header, a shape check.
+ */
+export interface ReposReadResult {
+  ok: boolean;
+  repos?: RepoDescriptor[];
+  code?: 'unreachable' | 'http';
+  status?: number;
+  detail?: string;
+}
+
+export async function readRepos(
+  baseUrl: string,
+  token: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<ReposReadResult> {
+  let response: Response;
+  try {
+    response = await fetchImpl(reposUrl(baseUrl), { headers: { authorization: `Bearer ${token}` } });
+  } catch (error) {
+    return { ok: false, code: 'unreachable', detail: String(error) };
+  }
+  if (!response.ok) {
+    const text = await response.text().catch(() => '');
+    return { ok: false, code: 'http', status: response.status, detail: text };
+  }
+  const data = (await response.json().catch(() => ({}))) as { repos?: unknown };
+  return { ok: true, repos: Array.isArray(data.repos) ? (data.repos as RepoDescriptor[]) : [] };
+}
 
 /**
  * Board page lives next to the API. zeus has no per-card deep link, so the tab
@@ -170,34 +229,11 @@ export async function saveCapture(capture: Capture): Promise<void> {
   await chrome.storage.local.set({ [CAPTURE_KEY]: capture });
 }
 
-/**
- * Trim, de-duplicate and keep the default at the head. Legacy settings carry a
- * single `defaultRepo` and no list, so the default seeds the list on first read.
- */
-export function normalizeRepos(repos: readonly string[] | undefined, defaultRepo: string): string[] {
-  const out: string[] = [];
-  const seen = new Set<string>();
-  const push = (value: string | undefined): void => {
-    const trimmed = (value ?? '').trim();
-    if (!trimmed || seen.has(trimmed)) return;
-    seen.add(trimmed);
-    out.push(trimmed);
-  };
-  push(defaultRepo);
-  for (const repo of repos ?? []) push(repo);
-  return out;
-}
-
-/** A repo picked on a card becomes the default, and the list keeps it on top. */
-export function promoteRepo(repos: readonly string[], chosen: string): string[] {
-  return normalizeRepos([chosen, ...repos], '');
-}
-
 export async function loadSettings(): Promise<Settings> {
   const stored = (await chrome.storage.local.get([SETTINGS_KEY])) as Record<string, unknown>;
-  const merged = { ...DEFAULTS, ...((stored[SETTINGS_KEY] as Partial<Settings> | undefined) ?? {}) };
-  const repos = normalizeRepos(merged.repos, merged.defaultRepo);
-  return { ...merged, repos, defaultRepo: repos[0] ?? '' };
+  // Legacy rows still carry `repos`/`defaultRepo`; they are ignored on read and
+  // dropped on the next save, now that zeus owns the allow-list.
+  return { ...DEFAULTS, ...((stored[SETTINGS_KEY] as Partial<Settings> | undefined) ?? {}) };
 }
 
 export async function saveSettings(settings: Settings): Promise<void> {
