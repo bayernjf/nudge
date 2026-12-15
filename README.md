@@ -37,7 +37,7 @@ npm run build        # 产出 dist/
 
 | 字段 | 说明 |
 |---|---|
-| zeus 地址 | 本机 zeus 走 launchd `com.bayjf.zeus.tier0.serve`，实际监听 `http://127.0.0.1:8790`（`data/tier0-serve.sh` 里 `ZEUS_PORT=8790`）；扩展默认填的 `8787` 是 zeus 的 `DEFAULT_HTTP_PORT`，端口没改过时才对得上 |
+| zeus 地址 | 留空即可，扩展默认就是 `http://127.0.0.1:8787`。本机 zeus 走 launchd `com.bayjf.zeus.tier0.serve`，`data/tier0-serve.sh` 里 `ZEUS_PORT=8787`，与 zeus 的 `DEFAULT_HTTP_PORT` 一致。2026-12-15 端口整改前它在 8790，那时才必须手填 |
 | zeus token | 需要 `zeus:board:write` scope |
 | 默认 repo | 卡片上标记的目标仓，可留空 |
 
