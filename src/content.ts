@@ -790,18 +790,24 @@ function mountCard(input: CardInput): void {
       const result = (await chrome.runtime.sendMessage({
         type: 'nudge.file-card',
         payload: { note, acceptance: acceptanceEl.value, assignee: selectedAssignee(), repo: chosenRepo },
-      })) as { ok?: boolean; id?: string; error?: string; shotPath?: string | null } | undefined;
+      })) as
+        | { ok?: boolean; id?: string; error?: string; shotPath?: string | null; started?: boolean; startError?: string }
+        | undefined;
 
       if (result?.ok) {
         filed = true;
         draft.url = '';
         draft.selector = '';
         const id = result.id ? ` ${result.id}` : '';
-        setCardStatus(
-          statusEl,
-          result.shotPath ? t('card_created_shot', [id]) : t('card_created', [id]),
-          'ok',
-        );
+        let line = result.shotPath ? t('card_created_shot', [id]) : t('card_created', [id]);
+        let kind: 'ok' | 'err' = 'ok';
+        if (result.started) {
+          line += t('card_autostart_ok');
+        } else if (result.startError) {
+          line += t('card_autostart_failed', [result.startError]);
+          kind = 'err';
+        }
+        setCardStatus(statusEl, line, kind);
         fileBtn.textContent = t('card_file_again');
         setBusy(false);
       } else {

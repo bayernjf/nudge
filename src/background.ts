@@ -382,7 +382,9 @@ async function listParticipants(): Promise<ParticipantsResult> {
   return { ok: true, participants };
 }
 
-async function createCard(payload: CardPayload): Promise<{ ok: boolean; id?: string; error?: string }> {
+async function createCard(
+  payload: CardPayload,
+): Promise<{ ok: boolean; id?: string; error?: string; started?: boolean; startError?: string }> {
   const settings = await loadSettings();
   if (!settings.zeusToken) {
     return { ok: false, error: t('err_no_token') };
@@ -418,7 +420,37 @@ async function createCard(payload: CardPayload): Promise<{ ok: boolean; id?: str
   }
 
   const created = (await response.json()) as { id?: string };
-  return { ok: true, ...(created.id ? { id: created.id } : {}) };
+  if (!created.id) return { ok: true };
+
+  // Picking an element is the intent to have it done; without this the card
+  // stops in todo and waits for someone to walk over to the board and press run.
+  // Repo already rode along on the create, so the run needs no body.
+  if (!settings.autorunAfterCreate || !payload.assignee) return { ok: true, id: created.id };
+
+  let started = false;
+  let startError: string | undefined;
+  try {
+    const dispatch = await fetch(
+      `${settings.zeusBaseUrl.replace(/\/+$/, '')}/api/v1/board/tasks/${encodeURIComponent(created.id)}/run`,
+      {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${settings.zeusToken}`,
+        },
+        body: JSON.stringify({}),
+      },
+    );
+    started = dispatch.ok;
+    if (!dispatch.ok) {
+      const text = await dispatch.text().catch(() => '');
+      startError = `HTTP ${dispatch.status}: ${text.slice(0, 200)}`;
+    }
+  } catch (error) {
+    startError = String(error);
+  }
+  // A failed dispatch must not lose the card: it stays filed and runnable.
+  return { ok: true, id: created.id, started, ...(startError ? { startError } : {}) };
 }
 
 /**

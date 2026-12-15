@@ -421,5 +421,14 @@
   },
   "editor_help_title": {
     "message": "键盘快捷键  ?"
+  },
+  "card_autostart_ok": {
+    "message": "，已自动派活开跑"
+  },
+  "card_autostart_failed": {
+    "message": "，但没能自动开跑：{0}"
+  },
+  "popup_autorun": {
+    "message": "建卡后自动派活开跑"
   }
 }

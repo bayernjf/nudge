@@ -45,6 +45,12 @@ export interface Settings {
    * Default false: the in-page card is the fast path, the editor is opt-in.
    */
   autoOpenEditor: boolean;
+  /**
+   * Dispatch the card right after it is filed, so "pick → card → run" is one
+   * gesture instead of three. Needs repo + assignee on the card; without either
+   * it silently degrades to filing only, which is what the UI already enforces.
+   */
+  autorunAfterCreate: boolean;
 }
 
 /** Mirror of zeus `ParticipantType` (zeus/src/board/model.ts). */
@@ -130,6 +136,7 @@ export const DEFAULTS: Settings = {
   zeusToken: '',
   autoOpenBoard: true,
   autoOpenEditor: false,
+  autorunAfterCreate: true,
 };
 
 /**
