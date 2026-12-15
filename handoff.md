@@ -137,7 +137,7 @@ ND-01 已于 2026-12-12 联调完成；以下为当时的前置核实结论，�
 | hub 签名密钥 | 运行中的 hub 容器**未配** `SERVICE_IDENTITY_SIGNING_KEY` | 该端点现在返回 503 `service identity signing is not configured` |
 | hub 授权记录 | `service_credentials` 表 **0 行** | 还没有任何 `zeus:board:write` 授权，要先在 hub 管理台建 |
 | zeus 验签开关 | `SERVICE_IDENTITY_VERIFY_KEY` **未配**（`serve.ts` 只在该 env 存在时注入 `serviceIdentityVerifyKey`） | 即使 hub 侧齐了，zeus 侧现在也只认 operator token |
-| 建卡目标 | 默认 `http://127.0.0.1:8787` **无监听**；Tier0 真身是 launchd `8790`（持久 SQLite）；compose 实例在 `8783`，其库里没有 `board_tasks` 表 | 扩展设置里地址须填 `http://127.0.0.1:8790` |
+| 建卡目标 | zeus 常驻实例在 `http://127.0.0.1:8787`（launchd，持久 SQLite），与扩展默认值一致，设置里可留空；compose 实例在 `8783`，其库里没有 `board_tasks` 表。2026-12-15 端口整改前常驻实例在 8790，那时必须手填 | 默认值即可，无需手填；若曾手填过 8790，改成 8787 或清空 |
 | 现成可用凭证 | zeus 的 operator bearer（`ZEUS_INTERNAL_TOKEN`），无过期 | 能立刻联调；代价是扩展里存的是 zeus 全量高权限长期凭证 |
 | CORS | manifest `host_permissions` 已含 `http://127.0.0.1/*` | 预期不是阻塞项，以真机联调实测为准 |
 
