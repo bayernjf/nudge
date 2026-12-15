@@ -45,6 +45,7 @@ const nodes = {
   zeusToken: el<HTMLInputElement>('zeusToken'),
   autoOpenBoard: el<HTMLInputElement>('autoOpenBoard'),
   autoOpenEditor: el<HTMLInputElement>('autoOpenEditor'),
+  autorunAfterCreate: el<HTMLInputElement>('autorunAfterCreate'),
   saveSettings: el<HTMLButtonElement>('saveSettings'),
 };
 
@@ -95,6 +96,7 @@ async function load(): Promise<void> {
   nodes.zeusToken.value = settings.zeusToken;
   nodes.autoOpenBoard.checked = settings.autoOpenBoard;
   nodes.autoOpenEditor.checked = settings.autoOpenEditor;
+  nodes.autorunAfterCreate.checked = settings.autorunAfterCreate;
   render(await loadCapture());
 }
 
@@ -108,6 +110,7 @@ nodes.saveSettings.addEventListener('click', () => {
     zeusToken: nodes.zeusToken.value.trim(),
     autoOpenBoard: nodes.autoOpenBoard.checked,
     autoOpenEditor: nodes.autoOpenEditor.checked,
+    autorunAfterCreate: nodes.autorunAfterCreate.checked,
   };
   void saveSettings(next).then(() => setStatus(t('popup_saved'), 'ok'));
 });

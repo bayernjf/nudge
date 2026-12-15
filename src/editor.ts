@@ -1048,15 +1048,22 @@ async function submit(capture: Capture, cfg: Settings): Promise<void> {
 
   try {
     const result = (await chrome.runtime.sendMessage({ type: 'nudge.create-card', payload })) as
-      | { ok: boolean; id?: string; error?: string }
+      | { ok: boolean; id?: string; error?: string; started?: boolean; startError?: string }
       | undefined;
     if (result?.ok) {
-      const created = result.id
+      let created = result.id
         ? shotPath
           ? t('editor_created', [result.id])
           : t('editor_created_noshot', [result.id])
         : '';
-      setStatus(created, shotPath ? 'ok' : 'err');
+      let createdKind: 'ok' | 'err' = shotPath ? 'ok' : 'err';
+      if (result.started) {
+        created += t('card_autostart_ok');
+      } else if (result.startError) {
+        created += t('card_autostart_failed', [result.startError]);
+        createdKind = 'err';
+      }
+      setStatus(created, createdKind);
       if (cfg.autoOpenBoard) {
         // Open only after the card exists: a failed create must never land the
         // user on an empty board wondering what happened.

@@ -421,5 +421,14 @@
   },
   "editor_help_title": {
     "message": "Keyboard shortcuts  ?"
+  },
+  "card_autostart_ok": {
+    "message": ", dispatched"
+  },
+  "card_autostart_failed": {
+    "message": ", dispatch failed: {0}"
+  },
+  "popup_autorun": {
+    "message": "Dispatch the card right after filing"
   }
 }
