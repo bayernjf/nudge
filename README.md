@@ -37,11 +37,21 @@ npm run build        # 产出 dist/
 
 | 字段 | 说明 |
 |---|---|
-| zeus 地址 | 默认 `http://127.0.0.1:8787`（zeus 的 `DEFAULT_HTTP_PORT`），按实际端口改 |
+| zeus 地址 | 本机 zeus 走 launchd `com.bayjf.zeus.tier0.serve`，实际监听 `http://127.0.0.1:8790`（`data/tier0-serve.sh` 里 `ZEUS_PORT=8790`）；扩展默认填的 `8787` 是 zeus 的 `DEFAULT_HTTP_PORT`，端口没改过时才对得上 |
 | zeus token | 需要 `zeus:board:write` scope |
 | 默认 repo | 卡片上标记的目标仓，可留空 |
 
 没配置 token 时「创建卡片」会明确报错，不会静默失败。
+
+## 分发（Tier 0：只给本机）
+
+nudge 当前**没有上架 Chrome 商店，也不做 `.crx` 内部分发**，只以「加载未打包扩展」的方式在本机使用。原因：Tier 0 阶段只有一台机器、一个使用者；上架要开发者账号和审核，`.crx` 还被 Chrome 限制成只能企业策略安装，绕一圈不解决任何真实问题。
+
+装法就是上面「快速开始」里的三步：`npm run build` → `chrome://extensions` 开发者模式 → 加载 `dist/`。
+
+升级：改完代码重新 `npm run build`，回 `chrome://extensions` 点该扩展的「重新加载」。换机器时把仓库拷过去重做这三步即可；`dist/` 里没有需要迁移的状态，token 与新机器无关地重填一次就行。
+
+什么时候再谈分发：出现第二个使用者，或需要在不带终端的机器上用。那时优先 Chrome 商店（自动更新 + 正常权限模型），`.crx` 仍是最后选项。
 
 ## 锚点是怎么来的
 
