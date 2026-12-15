@@ -110,15 +110,15 @@ test('buildDescription asks the agent to commit so the reviewed run can merge ba
   assert.match(en, /do not push/);
 });
 
-test('boardUrl appends /board and trims trailing slashes', () => {
-  assert.equal(boardUrl('http://127.0.0.1:8790'), 'http://127.0.0.1:8790/board');
-  assert.equal(boardUrl('http://127.0.0.1:8790///'), 'http://127.0.0.1:8790/board');
-  assert.equal(boardUrl('  http://127.0.0.1:8790/  '), 'http://127.0.0.1:8790/board');
+test('boardUrl targets the shell at /app and trims trailing slashes', () => {
+  assert.equal(boardUrl('http://127.0.0.1:8790'), 'http://127.0.0.1:8790/app');
+  assert.equal(boardUrl('http://127.0.0.1:8790///'), 'http://127.0.0.1:8790/app');
+  assert.equal(boardUrl('  http://127.0.0.1:8790/  '), 'http://127.0.0.1:8790/app');
 });
 
 test('boardUrl falls back to the default base when the setting is blank', () => {
-  assert.equal(boardUrl(''), 'http://127.0.0.1:8787/board');
-  assert.equal(boardUrl('   '), 'http://127.0.0.1:8787/board');
+  assert.equal(boardUrl(''), 'http://127.0.0.1:8787/app');
+  assert.equal(boardUrl('   '), 'http://127.0.0.1:8787/app');
 });
 
 test('titleFor prefers the first note line', () => {
