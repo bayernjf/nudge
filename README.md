@@ -64,6 +64,13 @@ nudge 当前**没有上架 Chrome 商店，也不做 `.crx` 内部分发**，只
 
 组件栈和源码位置由 MAIN-world 探针读取 React fiber 得到。`_debugSource`（文件名 + 行号）**只在开发构建里存在**，生产构建会降级到只有组件名。
 
+## 已知限制：截图需要一次用户手势
+
+`chrome.tabs.captureVisibleTab` 只认**用户刚调用过扩展**（点工具栏图标或按快捷键）授予的 `activeTab`，这是 Chrome 的硬规则。后果分两种：
+
+- **真机**：你点图标进来点选，授权成立，图正常落 `~/Downloads/nudge`。
+- **自动化**（Playwright 用 `--load-extension` 加载本扩展）：没有任何用户手势，截图 API 一律拒绝。此时卡片照建，只是没图，状态栏会说明原因。这不是缺陷，也不打算为它加 `<all_urls>`（审核面变大只为测试方便）。自动化回归请以「无图建卡」为基线。
+
 ## 文档
 
 - [`AGENTS.md`](./AGENTS.md) — 工程硬约束、验证命令

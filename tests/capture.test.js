@@ -7,6 +7,7 @@ import {
   buildDescription,
   boardUrl,
   initialRepo,
+  isActiveTabDenied,
   isResumableCapture,
   readRepos,
   reposUrl,
@@ -57,13 +58,23 @@ test('shotFileName caps a very long selector at 40 characters', () => {
   assert.equal(slug.length, 40);
 });
 
+test('isActiveTabDenied recognises the permission sentence and nothing else', () => {
+  const denied =
+    "Error: Either the '<all_urls>' or 'activeTab' permission is required.";
+  assert.equal(isActiveTabDenied(denied), true);
+  // Chrome also answers with the bare requirement when the user gesture is gone.
+  assert.equal(isActiveTabDenied('This request requires the activeTab permission'), true);
+  assert.equal(isActiveTabDenied('Cannot access a chrome:// URL'), false);
+  assert.equal(isActiveTabDenied(''), false);
+});
+
 test('shotFileName survives an unparsable timestamp', () => {
   assert.equal(shotFileName('#a', 'not-a-date'), 'unknown-a.png');
 });
 
 test('buildDescription includes the screenshot path when one is given', () => {
   const body = buildDescription(fakeCapture(), '这里要分隔', 'bayjf', '/Users/me/Downloads/nudge/x.png');
-  assert.match(body, /## 证据\n- 截图（只读）：`\/Users\/me\/Downloads\/nudge\/x\.png`/);
+  assert.match(body, /## 证据\n- 截图（只读，按此绝对路径直接打开看图，不要 cd 进去）：`\/Users\/me\/Downloads\/nudge\/x\.png`/);
   assert.match(body, /## 定位/);
 });
 
@@ -83,7 +94,11 @@ test('buildDescription puts a repo label in the anchor block, not an absolute ch
 test('buildDescription tells agents to stay in the zeus worktree', () => {
   const body = buildDescription(fakeCapture(), '', 'zeus');
   assert.match(body, /只修改 zeus 当前隔离 worktree/);
-  assert.match(body, /不要 cd 到本文出现的任何宿主路径/);
+  // ND-39: the screenshot is a host path the agent *is* meant to open, so the
+  // blanket "never touch a host path" rule had to be split into "everything
+  // except this one read-only image".
+  assert.match(body, /除「证据」里那张截图外，不要 cd 或改写任何宿主路径/);
+  assert.doesNotMatch(body, /不要 cd 到本文出现的任何宿主路径/);
 });
 
 test('buildDescription asks the agent to commit so the reviewed run can merge back', () => {

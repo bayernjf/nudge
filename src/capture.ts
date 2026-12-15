@@ -299,10 +299,11 @@ export const DESCRIPTION_LABELS_ZH: DescriptionLabels = {
   text: '文本',
   viewport: '视口',
   repo: '仓库',
-  constraint: '只修改 zeus 当前隔离 worktree；不要 cd 到本文出现的任何宿主路径。',
+  constraint:
+    '只修改 zeus 当前隔离 worktree。除「证据」里那张截图外，不要 cd 或改写任何宿主路径——那张图是只读参考，按绝对路径直接打开即可。',
   commit: '改完在工作区内 git add -A && git commit；不要 push、不要切分支，zeus 审核通过后会把这次 commit 合回目标分支。',
   screenshot: '截图',
-  readOnly: '只读',
+  readOnly: '只读，按此绝对路径直接打开看图，不要 cd 进去',
   component: '组件',
   source: '源码',
   styles: '计算样式',
@@ -321,11 +322,11 @@ export const DESCRIPTION_LABELS_EN: DescriptionLabels = {
   viewport: 'Viewport',
   repo: 'Repo',
   constraint:
-    'Change only the current isolated zeus worktree; never cd into any host path quoted here.',
+    'Change only the current isolated zeus worktree. Apart from the screenshot under Evidence, do not cd into or rewrite any host path — that image is a read-only reference you open by absolute path.',
   commit:
     'Commit your work inside the workspace (git add -A && git commit); do not push or switch branches — zeus merges that commit into the target branch once the run is reviewed.',
   screenshot: 'Screenshot',
-  readOnly: 'read-only',
+  readOnly: 'read-only — open this absolute path directly, do not cd into it',
   component: 'Components',
   source: 'Source',
   styles: 'Computed styles',
@@ -393,6 +394,16 @@ export function buildDescription(
   lines.push('', `## ${labels.scope}`, `- ${labels.constraint}`, `- ${labels.commit}`);
 
   return lines.join('\n');
+}
+
+/**
+ * Chrome refuses `captureVisibleTab` unless the user just invoked the
+ * extension (activeTab) or the manifest carries `<all_urls>`. The message it
+ * throws is a permission sentence that names neither cause nor cure, so the
+ * caller swaps in an instruction the user can act on.
+ */
+export function isActiveTabDenied(raw: string): boolean {
+  return /activeTab|<all_urls>|permission is required/i.test(raw);
 }
 
 /** File name inside the Downloads folder: `<stamp>-<selector slug>.png`. */

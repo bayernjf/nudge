@@ -14,6 +14,7 @@
 import { pickerShortcut, t } from './i18n.js';
 import {
   buildCreateCardBody,
+  isActiveTabDenied,
   buildInlineCard,
   CAPTURE_KEY,
   descriptionLabels,
@@ -538,7 +539,9 @@ chrome.runtime.onMessage.addListener((message: IncomingMessage, sender, sendResp
             screenshot = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' });
           }
         } catch (error) {
-          warning = t('err_shot', [String(error)]);
+          const raw = String(error);
+          // The permission sentence is unreadable as-is; say what to do instead.
+          warning = t(isActiveTabDenied(raw) ? 'err_shot_active_tab' : 'err_shot', [raw]);
         }
         const capture: Capture = {
           anchor: message.payload.anchor,
