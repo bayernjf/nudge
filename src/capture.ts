@@ -396,6 +396,16 @@ export function buildDescription(
   return lines.join('\n');
 }
 
+/**
+ * Chrome refuses `captureVisibleTab` unless the user just invoked the
+ * extension (activeTab) or the manifest carries `<all_urls>`. The message it
+ * throws is a permission sentence that names neither cause nor cure, so the
+ * caller swaps in an instruction the user can act on.
+ */
+export function isActiveTabDenied(raw: string): boolean {
+  return /activeTab|<all_urls>|permission is required/i.test(raw);
+}
+
 /** File name inside the Downloads folder: `<stamp>-<selector slug>.png`. */
 export function shotFileName(selector: string, capturedAt: string): string {
   const slug =

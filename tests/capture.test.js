@@ -7,6 +7,7 @@ import {
   buildDescription,
   boardUrl,
   initialRepo,
+  isActiveTabDenied,
   isResumableCapture,
   readRepos,
   reposUrl,
@@ -55,6 +56,16 @@ test('shotFileName caps a very long selector at 40 characters', () => {
   const name = shotFileName(`#${'a'.repeat(120)}`, new Date(2026, 11, 12, 4, 30, 5).toISOString());
   const slug = name.replace(/^\d{8}-\d{6}-/, '').replace(/\.png$/, '');
   assert.equal(slug.length, 40);
+});
+
+test('isActiveTabDenied recognises the permission sentence and nothing else', () => {
+  const denied =
+    "Error: Either the '<all_urls>' or 'activeTab' permission is required.";
+  assert.equal(isActiveTabDenied(denied), true);
+  // Chrome also answers with the bare requirement when the user gesture is gone.
+  assert.equal(isActiveTabDenied('This request requires the activeTab permission'), true);
+  assert.equal(isActiveTabDenied('Cannot access a chrome:// URL'), false);
+  assert.equal(isActiveTabDenied(''), false);
 });
 
 test('shotFileName survives an unparsable timestamp', () => {
