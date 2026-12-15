@@ -85,6 +85,9 @@ export const CARD_FIELDS = [
   'assignee',
   'origin',
   'dependsOn',
+  // Phase-2 field: zeus reads it, nudge does not send it (cards land in the
+  // default org). Listed so the cross-repo drift test stays exact.
+  'organizationId',
 ] as const;
 
 /** What the editor hands to the service worker when filing a card. */
