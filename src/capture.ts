@@ -239,11 +239,51 @@ export async function saveCapture(capture: Capture): Promise<void> {
   await chrome.storage.local.set({ [CAPTURE_KEY]: capture });
 }
 
+/**
+ * zeus used to listen on 8790 until the 2026-12-15 port realignment; 8790 is
+ * model-hub's block, zeus' own is 8780-8789 and it now serves 8787. A saved
+ * base URL pointing at loopback:8790 can only be that stale value, so it is
+ * migrated on read — otherwise every card creation fails with "connection
+ * refused" and the fix (edit the settings page) is not obvious from the error.
+ */
+export const LEGACY_ZEUS_PORT = '8790';
+
+/**
+ * Rewrites a loopback base URL on the retired 8790 to the current default port
+ * and returns it; returns `null` when there is nothing to migrate. Non-loopback
+ * hosts are left alone on purpose: 8790 there means something we do not know.
+ */
+export function migrateLegacyZeusBaseUrl(raw: string): string | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return null;
+  }
+  const loopback =
+    parsed.hostname === '127.0.0.1' ||
+    parsed.hostname === 'localhost' ||
+    parsed.hostname === '[::1]' ||
+    parsed.hostname === '::1';
+  if (!loopback || parsed.port !== LEGACY_ZEUS_PORT) return null;
+  parsed.port = new URL(DEFAULTS.zeusBaseUrl).port;
+  return parsed.toString().replace(/\/+$/, '');
+}
+
 export async function loadSettings(): Promise<Settings> {
   const stored = (await chrome.storage.local.get([SETTINGS_KEY])) as Record<string, unknown>;
   // Legacy rows still carry `repos`/`defaultRepo`; they are ignored on read and
   // dropped on the next save, now that zeus owns the allow-list.
-  return { ...DEFAULTS, ...((stored[SETTINGS_KEY] as Partial<Settings> | undefined) ?? {}) };
+  const persisted = (stored[SETTINGS_KEY] as Partial<Settings> | undefined) ?? {};
+  const settings: Settings = { ...DEFAULTS, ...persisted };
+  const migrated = migrateLegacyZeusBaseUrl(settings.zeusBaseUrl);
+  if (migrated) {
+    settings.zeusBaseUrl = migrated;
+    // Write back so the options page shows the value actually in use and the
+    // rewrite happens once per install instead of on every read.
+    await chrome.storage.local.set({ [SETTINGS_KEY]: { ...persisted, zeusBaseUrl: migrated } });
+  }
+  return settings;
 }
 
 export async function saveSettings(settings: Settings): Promise<void> {
