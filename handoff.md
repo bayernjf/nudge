@@ -1,6 +1,6 @@
 # Handoff — nudge
 
-> 更新时间：2026-12-16
+> 更新时间：2026-12-17
 
 ## 待办登记（标准）
 
@@ -56,6 +56,7 @@
 | ND-41 | 仓库列表改由 zeus 提供，且不选仓库不许建卡 | done | p1 | self | 设置页原来让人手填仓库路径（`Settings.repos` / `defaultRepo`），与 zeus 的 `ZEUS_WORKSPACE_ALLOWED_REPOS` 各存一份，必然漂移。改为：worker 新增 `nudge.list-repos` 读 `GET /api/v1/apollo/repos`（`readRepos` 在 capture.ts，无 chrome.* 依赖，单测起真 HTTP 服务覆盖 200/403/不可达三路）；卡片与编辑器下拉只列 `exists:true` 的项并显示分支与「有未提交改动」；拉不到时提示「拉不到仓库列表」而不是回退旧列表；未选仓库时卡片、编辑器、worker 三处都拒绝建卡（`card_repo_required` / `err_repo_required`）。设置页的 repos 输入框整块删除。真机：重载扩展后编辑器下拉出现 bayjf / nudge · dev · 有未提交改动 / git-e2e-test · main。`npm test` 44/44（+3：readRepos 三路） | `src/{capture,background,content,editor,popup}.ts`、`src/popup.html`、`src/_locales/*`、`tests/capture.test.js` | 2026-12-13 |
 | ND-42 | 仓库记住上次的选择（但只认列表里还在的） | done | p1 | self | 改成从 zeus 拉列表后，每张卡都要重选仓库，比原来的本地列表还退步。改为：`nudge.lastRepo` 只存一条路径，卡片与编辑器打开时先拉允许列表，再用 `initialRepo(last, available)` 判定——路径仍在且 `exists:true` 才预选，否则不选并从存储里删掉；用户点「清除选择」同样删除。列表仍是唯一事实来源，记忆只是默认值。`tests/capture.test.js` +1（命中 / 前后空格 / 已移出列表 / 路径已不存在 / 空值 五路），`npm test` 45/45 | `src/{capture,editor,content}.ts`、`tests/capture.test.js` | 2026-12-13 |
 | ND-43 | 仓库下拉的占位符与搜索词 | done | p2 | self | 共用 `assignee-combo` 把 `texts.clear` 同时当「清除行文案」和「未选中时的按钮文案」，于是仓库框空着时显示「清除选择」——一句命令当占位符；搜索框也还是负责人那套「搜索名字或角色」。`ComboTexts` 增加可选 `placeholder`（默认仍回落 `clear`），仓库侧传 `选择仓库` / `搜索仓库`，负责人侧文案不变。`npm test` 45/45 | `src/assignee-combo.ts`、`src/{editor,content}.ts`、`src/_locales/*` | 2026-12-13 |
+| ND-47 | 弹窗指派下拉为空时看不出是加载中/失败；扩展重载后旧标签页残留旧模块 | done | p2 | self | 2026-12-16 现场：in-page 卡片显示「暂无可指派对象」，编辑器同接口有 5 项，失败提示被展开菜单遮挡。① `assignee-combo` 新增 `setStatus(loading/ready/error)`：菜单内区分加载中 / 加载失败（红色带原因）/ 空名单；content 与 editor 的仓库、指派加载失败改走 `setStatus('error', …)`。② `build.mjs` 构建时为 `content-boot` 的 `content.js` 与 `content.js` 的 `assignee-combo.js` import 注入 build id，扩展重载后旧标签页也加载新模块。验证：`npm run typecheck`、`npm test` 51/51；Playwright 全新 profile 正常态「5 个可选」+ 菜单 5 项，错误 token 菜单内红字「指派列表不可用，不影响建卡：zeus 返回 401」 | `src/assignee-combo.ts`、`src/assignee-combo.css`、`src/content.ts`、`src/editor.ts`、`scripts/build.mjs` | 2026-12-17 |
 <!-- /tier:todos -->
 
 ## 当前状态
