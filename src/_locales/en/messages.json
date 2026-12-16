@@ -83,6 +83,9 @@
   "card_repo_error": {
     "message": "Could not load the repo list; check the connection settings"
   },
+  "card_open_settings": {
+    "message": "Open settings"
+  },
   "card_repo_required": {
     "message": "Pick a repo before filing"
   },

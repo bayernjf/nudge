@@ -543,6 +543,10 @@ textarea:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246,
 textarea::placeholder { color: #64748b; }
 /* @@ASSIGNEE_COMBO@@ */
 .assignee-hint, .repo-hint { display: block; font-style: normal; font-size: 10.5px; color: #64748b; margin-top: 4px; }
+.hint-settings-btn {
+  display: inline; margin-left: 4px; padding: 0; border: 0; background: none;
+  color: #60a5fa; font: inherit; text-decoration: underline; cursor: pointer;
+}
 .actions { display: flex; align-items: stretch; gap: 8px; padding: 2px 14px 12px; }
 .actions button { flex: 1 1 0; min-width: 0; white-space: nowrap; text-align: center; }
 button.primary, button.ghost {
@@ -896,6 +900,20 @@ function mountCard(input: CardInput): void {
    * was removed from the allow-list.
    */
   let chosenRepo = '';
+  const showConnectionHint = (host: HTMLElement | null, message: string): void => {
+    if (!host) return;
+    host.replaceChildren();
+    const text = document.createElement('span');
+    text.textContent = message;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'hint-settings-btn';
+    button.textContent = t('card_open_settings');
+    button.addEventListener('click', () => {
+      void chrome.runtime.sendMessage({ type: 'nudge.open-settings' });
+    });
+    host.append(text, ' ', button);
+  };
   const repoLabel = (repo: RepoDescriptor): string => {
     const branch = repo.branch ? ` · ${repo.branch}` : '';
     return `${repo.name}${branch}${repo.dirty ? ' · 有未提交改动' : ''}`;
@@ -936,7 +954,7 @@ function mountCard(input: CardInput): void {
         | undefined;
       if (!result?.ok) {
         repoCombo?.setParticipants([]);
-        repoCombo?.setHint(t('card_repo_error'));
+        showConnectionHint(repoHint, t('card_repo_error'));
         return;
       }
       const available = (result.repos ?? []).filter((repo) => repo.exists);
@@ -956,7 +974,7 @@ function mountCard(input: CardInput): void {
       repoCombo?.setHint(available.length > 0 ? t('card_repo_hint') : t('card_repo_empty_hint'));
     } catch {
       repoCombo?.setParticipants([]);
-      repoCombo?.setHint(t('card_repo_error'));
+      showConnectionHint(repoHint, t('card_repo_error'));
     }
   })();
 
@@ -990,11 +1008,11 @@ function mountCard(input: CardInput): void {
         combo?.setParticipants(result.participants);
       } else {
         combo?.setParticipants([]);
-        if (result?.error) combo?.setHint(t('card_assignee_error'));
+        showConnectionHint(assigneeHint, t('card_assignee_error'));
       }
     } catch {
       combo?.setParticipants([]);
-      combo?.setHint(t('card_assignee_error'));
+      showConnectionHint(assigneeHint, t('card_assignee_error'));
     }
   })();
 }
