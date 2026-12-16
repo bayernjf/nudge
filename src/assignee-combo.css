@@ -168,5 +168,10 @@
 .assignee-empty {
   padding: 6px 8px;
   font-size: var(--combo-font-sm, 11.5px);
+  line-height: 1.45;
   color: var(--combo-muted, #64748b);
+}
+
+.assignee-empty[data-state="error"] {
+  color: #f87171;
 }

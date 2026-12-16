@@ -953,7 +953,7 @@ function mountCard(input: CardInput): void {
         | { ok?: boolean; repos?: RepoDescriptor[] }
         | undefined;
       if (!result?.ok) {
-        repoCombo?.setParticipants([]);
+        repoCombo?.setStatus('error', t('card_repo_error'));
         showConnectionHint(repoHint, t('card_repo_error'));
         return;
       }
@@ -973,7 +973,7 @@ function mountCard(input: CardInput): void {
       }
       repoCombo?.setHint(available.length > 0 ? t('card_repo_hint') : t('card_repo_empty_hint'));
     } catch {
-      repoCombo?.setParticipants([]);
+      repoCombo?.setStatus('error', t('card_repo_error'));
       showConnectionHint(repoHint, t('card_repo_error'));
     }
   })();
@@ -1007,11 +1007,14 @@ function mountCard(input: CardInput): void {
       if (result?.ok && Array.isArray(result.participants)) {
         combo?.setParticipants(result.participants);
       } else {
-        combo?.setParticipants([]);
+        const message = result?.error
+          ? `${t('card_assignee_error')}：${result.error}`
+          : t('card_assignee_error');
+        combo?.setStatus('error', message);
         showConnectionHint(assigneeHint, t('card_assignee_error'));
       }
     } catch {
-      combo?.setParticipants([]);
+      combo?.setStatus('error', t('card_assignee_error'));
       showConnectionHint(assigneeHint, t('card_assignee_error'));
     }
   })();

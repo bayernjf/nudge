@@ -869,7 +869,7 @@ async function loadRepos(): Promise<void> {
       | { ok?: boolean; repos?: RepoDescriptor[] }
       | undefined;
     if (!result?.ok) {
-      repoCombo.setParticipants([]);
+      repoCombo.setStatus('error', t('card_repo_error'));
       repoCombo.setHint(t('card_repo_error'));
       return;
     }
@@ -887,7 +887,7 @@ async function loadRepos(): Promise<void> {
     }
     repoCombo.setHint(available.length > 0 ? t('card_repo_hint') : t('card_repo_empty_hint'));
   } catch {
-    repoCombo.setParticipants([]);
+    repoCombo.setStatus('error', t('card_repo_error'));
     repoCombo.setHint(t('card_repo_error'));
   }
 }
@@ -920,7 +920,7 @@ async function loadParticipants(): Promise<void> {
       | { ok: boolean; participants?: ParticipantRef[]; error?: string }
       | undefined;
     if (!result?.ok) {
-      combo.setParticipants([]);
+      combo.setStatus('error', result?.error ?? t('editor_participants_failed'));
       combo.setHint(result?.error ?? t('editor_participants_failed'));
       hint.dataset.state = 'err';
       return;
@@ -928,7 +928,7 @@ async function loadParticipants(): Promise<void> {
     combo.setParticipants(result.participants ?? []);
     hint.dataset.state = 'ok';
   } catch (error) {
-    combo.setParticipants([]);
+    combo.setStatus('error', String(error));
     combo.setHint(String(error));
     hint.dataset.state = 'err';
   }
