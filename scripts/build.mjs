@@ -34,3 +34,30 @@ for (const target of TARGETS) {
   }
   await writeFile(target, source.replace(MARKER, combo.trimEnd()));
 }
+
+// A page that stayed open across an extension reload keeps its module map:
+// the same `content.js` URL would resolve to the old module instance (and an
+// invalidated `chrome.runtime`). Stamp each build so the boot shim imports a
+// fresh URL and its relative `assignee-combo.js` import follows the same stamp.
+const buildId = Date.now().toString(36);
+const contentTarget = 'dist/content.js';
+const contentSource = await readFile(contentTarget, 'utf8');
+const comboImport = "from './assignee-combo.js'";
+if (!contentSource.includes(comboImport)) {
+  throw new Error(`${contentTarget} is missing the assignee-combo import`);
+}
+await writeFile(
+  contentTarget,
+  contentSource.replace(comboImport, `from './assignee-combo.js?v=${buildId}'`),
+);
+
+const bootTarget = 'dist/content-boot.js';
+const bootSource = await readFile(bootTarget, 'utf8');
+const bootImport = "chrome.runtime.getURL('content.js')";
+if (!bootSource.includes(bootImport)) {
+  throw new Error(`${bootTarget} is missing the content.js import`);
+}
+await writeFile(
+  bootTarget,
+  bootSource.replace(bootImport, `${bootImport} + '?v=${buildId}'`),
+);
