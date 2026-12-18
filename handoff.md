@@ -1,6 +1,6 @@
 # Handoff — nudge
 
-> 更新时间：2026-12-17
+> 更新时间：2026-12-18
 
 ## 待办登记（标准）
 
@@ -58,6 +58,7 @@
 | ND-43 | 仓库下拉的占位符与搜索词 | done | p2 | self | 共用 `assignee-combo` 把 `texts.clear` 同时当「清除行文案」和「未选中时的按钮文案」，于是仓库框空着时显示「清除选择」——一句命令当占位符；搜索框也还是负责人那套「搜索名字或角色」。`ComboTexts` 增加可选 `placeholder`（默认仍回落 `clear`），仓库侧传 `选择仓库` / `搜索仓库`，负责人侧文案不变。`npm test` 45/45 | `src/assignee-combo.ts`、`src/{editor,content}.ts`、`src/_locales/*` | 2026-12-13 |
 | ND-47 | 弹窗指派下拉为空时看不出是加载中/失败；扩展重载后旧标签页残留旧模块 | done | p2 | self | 2026-12-16 现场：in-page 卡片显示「暂无可指派对象」，编辑器同接口有 5 项，失败提示被展开菜单遮挡。① `assignee-combo` 新增 `setStatus(loading/ready/error)`：菜单内区分加载中 / 加载失败（红色带原因）/ 空名单；content 与 editor 的仓库、指派加载失败改走 `setStatus('error', …)`。② `build.mjs` 构建时为 `content-boot` 的 `content.js` 与 `content.js` 的 `assignee-combo.js` import 注入 build id，扩展重载后旧标签页也加载新模块。验证：`npm run typecheck`、`npm test` 51/51；Playwright 全新 profile 正常态「5 个可选」+ 菜单 5 项，错误 token 菜单内红字「指派列表不可用，不影响建卡：zeus 返回 401」 | `src/assignee-combo.ts`、`src/assignee-combo.css`、`src/content.ts`、`src/editor.ts`、`scripts/build.mjs` | 2026-12-17 |
 | ND-48 | 浏览器已登录 model-hub 时 nudge 建卡 403 csrf_required | done | p1 | self | 2026-12-17 真机：点「创建卡片」返回 `403 {"error":"csrf_required","detail":"write requests need the x-zeus-csrf header"}`。根因是 zeus 的 hub 会话 cookie 优先于 `Authorization: Bearer`：nudge 的 fetch 默认带上了同浏览器 cookie 却没有 csrf 头。双侧修：zeus 的 `requireBearer`/`requireServiceScope` 先校验显式 bearer（有效放行、无效 401），仅在无 bearer 时才走 cookie+CSRF；nudge 的 3 处 zeus fetch 加 `credentials: 'omit'`。验证：zeus hub-auth 14/14（新增 bearer 优先用例）、nudge 51/51；已重启 zeus 并重载扩展 | `src/background.ts`（nudge）；zeus `src/http/server.ts`、`tests/hub-auth.test.ts` | 2026-12-17 |
+| ND-49 | M10f Nudge P3：卡片显式「建卡后立即派发」+ 编辑器一致性 + 看板回显闭环 | done | p1 | self | ① 页内卡与 editor 都在仓库后新增显式勾选「建卡后立即派发」（默认取 `Settings.autorunAfterCreate`，无指派时禁用并说明「先指派员工，才能自动派发；未指派时只建卡」，指派后恢复）；`CardPayload.autorun` 显式覆盖设置默认、不进 zeus 建卡 body，`shouldAutorun` 要求有 assignee。② 两端字段顺序固定 note→acceptance→assignee→repo→autorun；编辑器和卡片共用校验：空描述「先写一句描述…」、缺仓库「先选一个仓库再建卡」（editor 补上描述必填）；提交时按钮禁用并显示「创建中…」，失败保留原始错误（`zeus 返回 500：…`）与草稿/指派/仓库可重试，成功后按钮变「再标一个」/「已创建」，状态区统一「已创建 b-0xx（截图未保存），已自动派活开跑」并带「在看板打开」链接（`nudge.open-board` 后台开 `/board`；editor 仍遵守 autoOpenBoard，页内卡不强制弹新标签）。③ 顺带修三处旧问题：`card_autostart_failed` 占位符 `{0}` 改 `$1`、创建状态 id 多一个空格、editor 无截图成功被标红。④ 看板回显走 M10e 只读诊断；`tests/m10f.test.js` 跨仓调用 zeus `parseNudgeCapture` 验证中英文 description 的页面/元素/文本/仓库/截图路径均可还原（`## 定位/证据/约束` + worktree 约束）。验证：`npm run typecheck`、`npm test` **55/55**；Playwright 真加载 `dist/` 扩展 + 本地 mock zeus：页内卡默认勾选/禁用提示、选 codebuddy 恢复、建卡中禁用+文案、成功 b-100+自动 run+链接开 `/board`、失败 500 保留草稿可重试 b-101、取消勾选不调 run、设置关时手动勾选仍派发、无描述/缺仓库提示不建卡；editor 同套字段顺序/校验/成功 b-104/失败重试 b-105/链接开 `/board`。边界：自动化无 activeTab 手势，截图仍未落盘（验证了截图失败提示且照常建卡）；未对真实 zeus/worker 真跑派发，请求用 mock 断言 | `src/{capture,background,content,editor}.ts`、`src/{editor.html,editor.css}`、`src/_locales/{zh_CN,en}/messages.json`、`tests/m10f.test.js` | 2026-12-18 |
 <!-- /tier:todos -->
 
 ## 当前状态
