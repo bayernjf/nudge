@@ -83,6 +83,9 @@
   "card_repo_error": {
     "message": "拉不到仓库列表，检查连接设置"
   },
+  "card_open_settings": {
+    "message": "打开设置"
+  },
   "card_repo_required": {
     "message": "先选一个仓库再建卡"
   },

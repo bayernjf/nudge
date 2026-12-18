@@ -208,13 +208,12 @@ export async function readRepos(
 }
 
 /**
- * The shell that hosts the board *and* the scheduled console under one URL
- * lives at /app; it opens on the board tab. Board cards have no deep link of
- * their own, so the tab always lands on the board itself.
+ * Board page lives next to the API. zeus has no per-card deep link, so the tab
+ * always lands on the board root.
  */
 export function boardUrl(baseUrl: string): string {
   const base = baseUrl.trim().replace(/\/+$/, '');
-  return `${base || DEFAULTS.zeusBaseUrl}/app`;
+  return `${base || DEFAULTS.zeusBaseUrl}/board`;
 }
 
 /**

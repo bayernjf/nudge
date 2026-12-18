@@ -51,6 +51,8 @@ export interface AssigneeCombo<T extends ComboParticipant = ComboParticipant> {
   /** Detaches the global listeners; call it when the host is removed. */
   destroy(): void;
   setParticipants(list: T[]): void;
+  /** Loading/error state surfaced inside the menu, not only in the host hint. */
+  setStatus(status: 'loading' | 'ready' | 'error', message?: string): void;
   setHint(text: string): void;
   selected(): T | null;
   select(participant: T | null, options?: { focus?: boolean }): void;
@@ -114,6 +116,8 @@ export function mountAssigneeCombo<T extends ComboParticipant = ComboParticipant
   let participants: T[] = [];
   let visible: T[] = [];
   let picked: T | null = null;
+  let status: 'loading' | 'ready' | 'error' = 'loading';
+  let statusMessage = '';
   /** Row index inside the rendered list, counting the clear row when shown. */
   let activeRow = 0;
 
@@ -147,6 +151,17 @@ export function mountAssigneeCombo<T extends ComboParticipant = ComboParticipant
       name.textContent = texts.clear;
       row.append(mark, name);
       list.append(row);
+    }
+
+    if (status === 'loading' || status === 'error') {
+      const box = doc.createElement('div');
+      box.className = 'assignee-empty';
+      box.dataset.state = status;
+      box.setAttribute('role', status === 'error' ? 'alert' : 'status');
+      box.textContent =
+        status === 'loading' ? texts.loading : statusMessage || texts.empty;
+      list.append(box);
+      return;
     }
 
     if (!visible.length) {
@@ -226,6 +241,8 @@ export function mountAssigneeCombo<T extends ComboParticipant = ComboParticipant
 
   function setParticipants(next: T[]): void {
     participants = next;
+    status = 'ready';
+    statusMessage = '';
     // A restored pick arrives as a plain object, so an identity check would
     // drop it; rebind to the roster entry with the same id and type instead.
     const held = picked;
@@ -234,6 +251,12 @@ export function mountAssigneeCombo<T extends ComboParticipant = ComboParticipant
       value.textContent = picked ? label(picked) : emptyLabel;
     }
     setHint(next.length ? texts.count(next.length) : texts.none);
+    if (!menu.hidden) render();
+  }
+
+  function setStatus(next: 'loading' | 'ready' | 'error', message = ''): void {
+    status = next;
+    statusMessage = message;
     if (!menu.hidden) render();
   }
 
@@ -330,6 +353,7 @@ export function mountAssigneeCombo<T extends ComboParticipant = ComboParticipant
     close,
     destroy,
     setParticipants,
+    setStatus,
     setHint,
     selected: () => picked,
     select,

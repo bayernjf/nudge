@@ -368,6 +368,7 @@ async function listParticipants(): Promise<ParticipantsResult> {
   try {
     response = await fetch(`${settings.zeusBaseUrl.replace(/\/+$/, '')}/api/v1/board/participants`, {
       headers: { authorization: `Bearer ${settings.zeusToken}` },
+      credentials: 'omit',
     });
   } catch (error) {
     return { ok: false, error: t('err_unreachable', [String(error)]) };
@@ -410,6 +411,7 @@ async function createCard(
         authorization: `Bearer ${settings.zeusToken}`,
       },
       body: JSON.stringify(body),
+      credentials: 'omit',
     });
   } catch (error) {
     return { ok: false, error: t('err_unreachable', [String(error)]) };
@@ -440,6 +442,7 @@ async function createCard(
           authorization: `Bearer ${settings.zeusToken}`,
         },
         body: JSON.stringify({}),
+        credentials: 'omit',
       },
     );
     started = dispatch.ok;
