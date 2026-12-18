@@ -429,12 +429,36 @@
     "message": "，已自动派活开跑"
   },
   "card_autostart_failed": {
-    "message": "，但没能自动开跑：{0}"
+    "message": "，但没能自动开跑：$1"
   },
   "popup_autorun": {
-    "message": "建卡后自动派活开跑"
+    "message": "新建卡默认勾选「建卡后立即派发」"
   },
   "err_shot_active_tab": {
     "message": "这张图没截下来：浏览器要求先点一次扩展开关（工具栏图标或快捷键）才给当前页授权。卡片已建好，只是没有截图。"
+  },
+  "card_autorun": {
+    "message": "建卡后立即派发"
+  },
+  "card_autorun_on": {
+    "message": "建卡成功后会自动派发并开始执行"
+  },
+  "card_autorun_off": {
+    "message": "只建卡，不自动派发"
+  },
+  "card_autorun_disabled": {
+    "message": "先指派员工，才能自动派发；未指派时只建卡"
+  },
+  "card_creating": {
+    "message": "创建中…"
+  },
+  "card_created_noshot": {
+    "message": "已创建 $1（截图未保存）"
+  },
+  "card_created_btn": {
+    "message": "已创建"
+  },
+  "card_open_board": {
+    "message": "在看板打开"
   }
 }

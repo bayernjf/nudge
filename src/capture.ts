@@ -104,6 +104,11 @@ export interface CardPayload {
   assignee: ParticipantRef | null;
   /** Chosen repo path; also mirrored into the description for the agent. */
   repo?: string;
+  /**
+   * Explicit per-card intent from the host's checkbox. Omitted means "follow
+   * Settings.autorunAfterCreate" for older callers. Never sent to zeus.
+   */
+  autorun?: boolean;
 }
 
 /**
@@ -126,6 +131,19 @@ export function buildCreateCardBody(payload: CardPayload): Record<string, unknow
     body.assignee = { type: payload.assignee.type, id: payload.assignee.id, name: payload.assignee.name };
   }
   return body;
+}
+
+/**
+ * Whether the worker should dispatch right after creating the card. An assignee
+ * is required for a run, and an explicit per-card choice wins over the saved
+ * default so one-off "file only" or "dispatch now" gestures behave as clicked.
+ */
+export function shouldAutorun(
+  settings: Pick<Settings, 'autorunAfterCreate'>,
+  payload: Pick<CardPayload, 'autorun' | 'assignee'>,
+): boolean {
+  if (!payload.assignee) return false;
+  return payload.autorun ?? settings.autorunAfterCreate;
 }
 
 export const SETTINGS_KEY = 'nudge.settings';
