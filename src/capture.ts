@@ -94,6 +94,9 @@ export const CARD_FIELDS = [
   // Phase-2 field: zeus reads it, nudge does not send it (cards land in the
   // default org). Listed so the cross-repo drift test stays exact.
   'organizationId',
+  // MCP second batch: zeus reads an optional per-org idempotency key. Nudge
+  // does not send it yet; listed so the contract mirror stays exact.
+  'clientRef',
 ] as const;
 
 /** What the editor hands to the service worker when filing a card. */
