@@ -33,6 +33,19 @@ export interface Capture {
   screenshot: string | null;
   annotations: Annotation[];
   capturedAt: string;
+  /**
+   * Stable idempotency key for the one card this capture becomes. Minted when
+   * the capture is created; retries from the in-page card or the editor reuse
+   * it so an ambiguous network failure never files a duplicate card.
+   */
+  clientRef?: string;
+}
+
+/** Mint a per-capture idempotency key for `POST /api/v1/board/tasks`. */
+export function newClientRef(): string {
+  const uuid = globalThis.crypto?.randomUUID?.();
+  if (uuid) return `nudge-${uuid}`;
+  return `nudge-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
 export interface Settings {
@@ -95,7 +108,8 @@ export const CARD_FIELDS = [
   // default org). Listed so the cross-repo drift test stays exact.
   'organizationId',
   // MCP second batch: zeus reads an optional per-org idempotency key. Nudge
-  // does not send it yet; listed so the contract mirror stays exact.
+  // sends one per capture so retries replay the same card instead of filing a
+  // duplicate.
   'clientRef',
 ] as const;
 
@@ -107,6 +121,8 @@ export interface CardPayload {
   assignee: ParticipantRef | null;
   /** Chosen repo path; also mirrored into the description for the agent. */
   repo?: string;
+  /** Per-capture idempotency key; see `Capture.clientRef`. */
+  clientRef?: string;
   /**
    * Explicit per-card intent from the host's checkbox. Omitted means "follow
    * Settings.autorunAfterCreate" for older callers. Never sent to zeus.
@@ -130,10 +146,25 @@ export function buildCreateCardBody(payload: CardPayload): Record<string, unknow
   const acceptance = payload.acceptance.trim();
   if (acceptance) body.acceptance = acceptance;
   if (payload.repo) body.repo = payload.repo;
+  const clientRef = payload.clientRef?.trim();
+  if (clientRef) body.clientRef = clientRef;
   if (payload.assignee) {
     body.assignee = { type: payload.assignee.type, id: payload.assignee.id, name: payload.assignee.name };
   }
   return body;
+}
+
+/**
+ * A replayed create (`duplicate: true`) must not dispatch a second run when
+ * the first attempt already started one. Only a card that is still waiting in
+ * todo/backlog with no execution is safe to auto-run on retry.
+ */
+export function shouldAutorunDuplicate(task: {
+  status?: string;
+  execution?: unknown;
+}): boolean {
+  if (task.execution) return false;
+  return task.status === 'todo' || task.status === 'backlog';
 }
 
 /**
@@ -508,5 +539,6 @@ export function buildInlineCard(
     acceptance: acceptance.trim(),
     assignee,
     ...(repo.trim() ? { repo: repo.trim() } : {}),
+    ...(capture.clientRef ? { clientRef: capture.clientRef } : {}),
   };
 }

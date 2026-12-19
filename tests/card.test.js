@@ -10,6 +10,8 @@ import {
   PARTICIPANT_TYPES,
   buildCreateCardBody,
   buildInlineCard,
+  newClientRef,
+  shouldAutorunDuplicate,
 } from '../dist/capture.js';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -56,6 +58,33 @@ test('blank acceptance is omitted, real acceptance is trimmed', () => {
 test('unassigned cards omit the assignee field entirely', () => {
   const body = buildCreateCardBody(payload({ assignee: null }));
   assert.equal('assignee' in body, false);
+});
+
+test('clientRef is sent trimmed and blank values are omitted', () => {
+  const withRef = buildCreateCardBody(payload({ clientRef: '  nudge-0001  ' }));
+  assert.equal(withRef.clientRef, 'nudge-0001');
+  assert.equal('clientRef' in withRef, true);
+  assert.equal('clientRef' in buildCreateCardBody(payload({ clientRef: '   ' })), false);
+  assert.equal('clientRef' in buildCreateCardBody(payload()), false);
+});
+
+test('newClientRef mints unique, bounded keys with a nudge prefix', () => {
+  const a = newClientRef();
+  const b = newClientRef();
+  assert.match(a, /^nudge-/);
+  assert.notEqual(a, b);
+  assert.ok(a.length <= 200);
+  assert.ok(b.length <= 200);
+});
+
+test('duplicate replay autoruns only unstarted todo/backlog cards', () => {
+  assert.equal(shouldAutorunDuplicate({ status: 'todo' }), true);
+  assert.equal(shouldAutorunDuplicate({ status: 'backlog' }), true);
+  assert.equal(shouldAutorunDuplicate({ status: 'in_progress' }), false);
+  assert.equal(shouldAutorunDuplicate({ status: 'in_review' }), false);
+  assert.equal(shouldAutorunDuplicate({ status: 'done' }), false);
+  assert.equal(shouldAutorunDuplicate({ status: 'todo', execution: { orgTaskId: 't-1' } }), false);
+  assert.equal(shouldAutorunDuplicate({}), false);
 });
 
 test('a selected assignee is sent as a bare {type,id,name} reference', () => {
@@ -110,6 +139,17 @@ test('inline card keeps empty acceptance empty and leaves unassigned cards null'
   assert.equal(built.acceptance, '');
   assert.equal(built.assignee, null);
   assert.equal('acceptance' in buildCreateCardBody(built), false);
+});
+
+test('inline card carries the capture clientRef into the create body', () => {
+  const withRef = { ...capture, clientRef: 'nudge-capture-1' };
+  const built = buildInlineCard(withRef, '复用卡片', '验收通过', null, 'nudge');
+  assert.equal(built.clientRef, 'nudge-capture-1');
+  assert.equal(buildCreateCardBody(built).clientRef, 'nudge-capture-1');
+  // Legacy captures without a key simply omit it instead of sending ''
+  const legacy = buildInlineCard(capture, '旧捕获', '', null, 'nudge');
+  assert.equal('clientRef' in legacy, false);
+  assert.equal('clientRef' in buildCreateCardBody(legacy), false);
 });
 
 test('mirrors zeus board contract when the zeus checkout is available', (t) => {

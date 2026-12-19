@@ -20,6 +20,7 @@ import {
   LAST_REPO_KEY,
   loadCapture,
   loadSettings,
+  newClientRef,
   saveCapture,
   shotFileName,
   titleFor,
@@ -1083,6 +1084,7 @@ async function submit(capture: Capture, cfg: Settings): Promise<void> {
     acceptance: nodes.acceptance.value.trim(),
     assignee,
     ...(repo ? { repo } : {}),
+    ...(capture.clientRef ? { clientRef: capture.clientRef } : {}),
     autorun,
   };
 
@@ -1177,7 +1179,12 @@ async function init(): Promise<void> {
   // staged an assignee and the dropdown is the only place that can show it.
   mountCombo();
   mountRepoCombo();
-  render(await loadCapture());
+  let capture = await loadCapture();
+  if (capture && !capture.clientRef) {
+    capture = { ...capture, clientRef: newClientRef() };
+    await saveCapture(capture);
+  }
+  render(capture);
   nodes.autorun.addEventListener('change', () => {
     autorunIntent = nodes.autorun.checked;
     syncAutorun();
