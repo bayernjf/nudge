@@ -543,6 +543,14 @@ textarea:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246,
 textarea::placeholder { color: #64748b; }
 /* @@ASSIGNEE_COMBO@@ */
 .assignee-hint, .repo-hint { display: block; font-style: normal; font-size: 10.5px; color: #64748b; margin-top: 4px; }
+.autorun-row { display: flex; align-items: center; gap: 7px; font-size: 12px; color: #cbd5e1; cursor: pointer; user-select: none; }
+.autorun-row input { margin: 0; accent-color: #2563eb; }
+.autorun-row input[disabled] { cursor: not-allowed; }
+.autorun-hint { display: block; font-style: normal; font-size: 10.5px; color: #64748b; margin-top: 4px; }
+.status-link {
+  margin-left: 6px; padding: 0; border: 0; background: none;
+  color: #60a5fa; font: inherit; text-decoration: underline; cursor: pointer;
+}
 .hint-settings-btn {
   display: inline; margin-left: 4px; padding: 0; border: 0; background: none;
   color: #60a5fa; font: inherit; text-decoration: underline; cursor: pointer;
@@ -689,6 +697,10 @@ function mountCard(input: CardInput): void {
       <div class="repo"></div>
       <em class="repo-hint"></em>
     </div>
+    <div class="field">
+      <label class="autorun-row"><input type="checkbox" class="autorun" /><span>${t('card_autorun')}</span></label>
+      <em class="autorun-hint"></em>
+    </div>
     <div class="actions">
       <button class="primary file" type="button">${t('card_file')}</button>
       <button class="ghost editor" type="button" title="${t('card_annotate_title')}">${t('card_annotate')}</button>
@@ -713,6 +725,8 @@ function mountCard(input: CardInput): void {
   const assigneeHint = query<HTMLElement>('.assignee-hint');
   const repoHost = query<HTMLDivElement>('.repo');
   const repoHint = query<HTMLElement>('.repo-hint');
+  const autorunEl = query<HTMLInputElement>('input.autorun');
+  const autorunHint = query<HTMLElement>('.autorun-hint');
   const fileBtn = query<HTMLButtonElement>('.file');
   const editorBtn = query<HTMLButtonElement>('.editor');
   const againBtn = query<HTMLButtonElement>('.again');
@@ -749,9 +763,40 @@ function mountCard(input: CardInput): void {
   let repoCombo: AssigneeCombo<Participant> | null = null;
   let filed = false;
   let busy = false;
+  let autorunIntent = true;
+  let autorunTouched = false;
 
   function selectedAssignee(): Participant | null {
     return combo?.selected() ?? null;
+  }
+
+  function syncAutorun(): void {
+    const can = Boolean(selectedAssignee());
+    autorunEl.disabled = !can;
+    autorunEl.checked = autorunIntent;
+    autorunHint.textContent = !can
+      ? t('card_autorun_disabled')
+      : autorunIntent
+        ? t('card_autorun_on')
+        : t('card_autorun_off');
+  }
+
+  function showCreatedStatus(line: string, kind: 'ok' | 'err', hasId: boolean): void {
+    statusEl.textContent = '';
+    const text = document.createElement('span');
+    text.textContent = line;
+    statusEl.append(text);
+    if (hasId) {
+      const link = document.createElement('button');
+      link.type = 'button';
+      link.className = 'status-link';
+      link.textContent = t('card_open_board');
+      link.addEventListener('click', () => {
+        void chrome.runtime.sendMessage({ type: 'nudge.open-board' });
+      });
+      statusEl.append(link);
+    }
+    statusEl.dataset.state = kind;
   }
 
   function close(saveDraft: boolean): void {
@@ -773,6 +818,7 @@ function mountCard(input: CardInput): void {
     fileBtn.disabled = next;
     editorBtn.disabled = next;
     againBtn.disabled = next;
+    fileBtn.textContent = filed ? t('card_file_again') : next ? t('card_creating') : t('card_file');
   }
 
   async function fileCard(): Promise<void> {
@@ -788,12 +834,14 @@ function mountCard(input: CardInput): void {
       repoCombo?.button.focus();
       return;
     }
+    const assignee = selectedAssignee();
+    const autorun = autorunEl.checked && Boolean(assignee);
     setBusy(true);
-    setCardStatus(statusEl, t('card_filing'));
+    setCardStatus(statusEl, t('card_creating'));
     try {
       const result = (await chrome.runtime.sendMessage({
         type: 'nudge.file-card',
-        payload: { note, acceptance: acceptanceEl.value, assignee: selectedAssignee(), repo: chosenRepo },
+        payload: { note, acceptance: acceptanceEl.value, assignee, repo: chosenRepo, autorun },
       })) as
         | { ok?: boolean; id?: string; error?: string; shotPath?: string | null; started?: boolean; startError?: string }
         | undefined;
@@ -802,8 +850,8 @@ function mountCard(input: CardInput): void {
         filed = true;
         draft.url = '';
         draft.selector = '';
-        const id = result.id ? ` ${result.id}` : '';
-        let line = result.shotPath ? t('card_created_shot', [id]) : t('card_created', [id]);
+        const id = result.id ?? '';
+        let line = result.shotPath ? t('card_created_shot', [id]) : t('card_created_noshot', [id]);
         let kind: 'ok' | 'err' = 'ok';
         if (result.started) {
           line += t('card_autostart_ok');
@@ -811,8 +859,7 @@ function mountCard(input: CardInput): void {
           line += t('card_autostart_failed', [result.startError]);
           kind = 'err';
         }
-        setCardStatus(statusEl, line, kind);
-        fileBtn.textContent = t('card_file_again');
+        showCreatedStatus(line, kind, Boolean(result.id));
         setBusy(false);
       } else {
         setCardStatus(statusEl, result?.error ?? t('card_failed'), 'err');
@@ -990,12 +1037,29 @@ function mountCard(input: CardInput): void {
     },
     hint: assigneeHint,
     ariaLabel: t('card_assignee'),
+    onChange: () => syncAutorun(),
   });
 
   activeCombo = combo;
+  syncAutorun();
   if (input.restore?.assignee) combo.select(input.restore.assignee, { focus: false });
 
   window.addEventListener('keydown', onCardKey, true);
+  autorunEl.addEventListener('change', () => {
+    autorunTouched = true;
+    autorunIntent = autorunEl.checked;
+    syncAutorun();
+  });
+  void (async () => {
+    try {
+      const stored = await chrome.storage.local.get(['nudge.settings']);
+      const settings = stored['nudge.settings'] as { autorunAfterCreate?: boolean } | undefined;
+      if (!autorunTouched) autorunIntent = settings?.autorunAfterCreate !== false;
+      syncAutorun();
+    } catch {
+      // Settings unreadable: keep the default-on checkbox.
+    }
+  })();
   noteEl.focus();
 
   // Assignees load in the background: a missing roster must never block filing.
@@ -1006,6 +1070,7 @@ function mountCard(input: CardInput): void {
         | undefined;
       if (result?.ok && Array.isArray(result.participants)) {
         combo?.setParticipants(result.participants);
+        syncAutorun();
       } else {
         const message = result?.error
           ? `${t('card_assignee_error')}：${result.error}`

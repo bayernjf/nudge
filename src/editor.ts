@@ -61,6 +61,8 @@ const nodes = {
   assigneeHint: el<HTMLElement>('assigneeHint'),
   repo: el<HTMLElement>('repo'),
   repoHint: el<HTMLElement>('repoHint'),
+  autorun: el<HTMLInputElement>('autorun'),
+  autorunHint: el<HTMLElement>('autorunHint'),
   file: el<HTMLButtonElement>('file'),
   status: el<HTMLElement>('status'),
   undo: el<HTMLButtonElement>('undo'),
@@ -84,6 +86,7 @@ let draftStart = { x: 0, y: 0 };
 let textPos: { x: number; y: number } | null = null;
 let selected = -1;
 let helpOpen = false;
+let autorunIntent = true;
 let moving: { index: number; start: { x: number; y: number }; orig: Annotation } | null = null;
 let resizing:
   | {
@@ -94,8 +97,19 @@ let resizing:
     }
   | null = null;
 
-function setStatus(text: string, kind: 'ok' | 'err' | '' = ''): void {
-  nodes.status.textContent = text;
+function setStatus(text: string, kind: 'ok' | 'err' | '' = '', showBoardLink = false): void {
+  nodes.status.textContent = '';
+  if (text) nodes.status.append(document.createTextNode(text));
+  if (showBoardLink) {
+    const link = document.createElement('button');
+    link.type = 'button';
+    link.className = 'status-link';
+    link.textContent = t('card_open_board');
+    link.addEventListener('click', () => {
+      void chrome.runtime.sendMessage({ type: 'nudge.open-board' });
+    });
+    nodes.status.append(link);
+  }
   nodes.status.className = `status${kind ? ` ${kind}` : ''}`;
 }
 
@@ -401,8 +415,10 @@ function render(capture: Capture | null): void {
   if (!capture) {
     nodes.empty.hidden = false;
     nodes.file.disabled = true;
+    nodes.file.textContent = t('editor_file');
     nodes.note.value = '';
     nodes.acceptance.value = '';
+    syncAutorun();
     return;
   }
 
@@ -423,6 +439,8 @@ function render(capture: Capture | null): void {
   nodes.acceptance.value = capture.acceptance ?? '';
   combo?.select(capture.assignee ?? null, { focus: false });
   nodes.file.disabled = false;
+  nodes.file.textContent = t('editor_file');
+  syncAutorun();
 
   if (capture.screenshot) loadBaseImage(capture.screenshot);
 }
@@ -905,6 +923,7 @@ function mountCombo(): void {
     },
     hint: nodes.assigneeHint,
     ariaLabel: t('editor_field_assignee'),
+    onChange: () => syncAutorun(),
   });
 }
 
@@ -926,6 +945,7 @@ async function loadParticipants(): Promise<void> {
       return;
     }
     combo.setParticipants(result.participants ?? []);
+    syncAutorun();
     hint.dataset.state = 'ok';
   } catch (error) {
     combo.setStatus('error', String(error));
@@ -936,6 +956,17 @@ async function loadParticipants(): Promise<void> {
 
 function selectedAssignee(): ParticipantRef | null {
   return combo?.selected() ?? null;
+}
+
+function syncAutorun(): void {
+  const can = Boolean(selectedAssignee());
+  nodes.autorun.disabled = !can;
+  nodes.autorun.checked = autorunIntent;
+  nodes.autorunHint.textContent = !can
+    ? t('card_autorun_disabled')
+    : autorunIntent
+      ? t('card_autorun_on')
+      : t('card_autorun_off');
 }
 
 /**
@@ -1019,19 +1050,27 @@ async function syncSourcePage(): Promise<void> {
 
 async function submit(capture: Capture, cfg: Settings): Promise<void> {
   const note = nodes.note.value;
+  if (!note.trim()) {
+    setStatus(t('card_pick_first'), 'err');
+    nodes.note.focus();
+    return;
+  }
   const repo = chosenRepo.trim();
   if (!repo) {
     setStatus(t('card_repo_required'), 'err');
     repoCombo?.button.focus();
     return;
   }
+  const assignee = selectedAssignee();
+  const autorun = Boolean(assignee) && nodes.autorun.checked;
   nodes.file.disabled = true;
+  nodes.file.textContent = t('card_creating');
 
   setStatus(t('editor_saving'));
   const annotated = composeAnnotated();
   const shotPath = annotated ? await saveShotLocally(annotated, capture) : null;
 
-  setStatus(t('editor_submitting'));
+  setStatus(t('card_creating'));
   const payload = {
     title: titleFor(capture, note),
     description: buildDescription(
@@ -1042,8 +1081,9 @@ async function submit(capture: Capture, cfg: Settings): Promise<void> {
       descriptionLabels(chrome.i18n.getUILanguage()),
     ),
     acceptance: nodes.acceptance.value.trim(),
-    assignee: selectedAssignee(),
+    assignee,
     ...(repo ? { repo } : {}),
+    autorun,
   };
 
   try {
@@ -1051,35 +1091,39 @@ async function submit(capture: Capture, cfg: Settings): Promise<void> {
       | { ok: boolean; id?: string; error?: string; started?: boolean; startError?: string }
       | undefined;
     if (result?.ok) {
+      const id = result.id ?? '';
       let created = result.id
         ? shotPath
-          ? t('editor_created', [result.id])
-          : t('editor_created_noshot', [result.id])
+          ? t('card_created_shot', [id])
+          : t('card_created_noshot', [id])
         : '';
-      let createdKind: 'ok' | 'err' = shotPath ? 'ok' : 'err';
+      let createdKind: 'ok' | 'err' = 'ok';
       if (result.started) {
         created += t('card_autostart_ok');
       } else if (result.startError) {
         created += t('card_autostart_failed', [result.startError]);
         createdKind = 'err';
       }
-      setStatus(created, createdKind);
+      nodes.file.textContent = t('card_created_btn');
+      setStatus(created, createdKind, Boolean(result.id));
       if (cfg.autoOpenBoard) {
         // Open only after the card exists: a failed create must never land the
         // user on an empty board wondering what happened.
         try {
           await chrome.tabs.create({ url: boardUrl(cfg.zeusBaseUrl) });
         } catch (error) {
-          setStatus(t('editor_board_failed', [created, String(error)]), 'err');
+          setStatus(t('editor_board_failed', [created, String(error)]), 'err', Boolean(result.id));
         }
       }
     } else {
-      setStatus(result?.error ?? t('editor_failed'), 'err');
+      setStatus(result?.error ?? t('card_failed'), 'err');
       nodes.file.disabled = false;
+      nodes.file.textContent = t('editor_file');
     }
   } catch (error) {
     setStatus(String(error), 'err');
     nodes.file.disabled = false;
+    nodes.file.textContent = t('editor_file');
   }
 }
 
@@ -1128,11 +1172,16 @@ async function init(): Promise<void> {
   syncZoom();
   syncFocus();
   settings = await loadSettings();
+  autorunIntent = settings.autorunAfterCreate;
   // The combobox must exist before the capture is rendered: the card may have
   // staged an assignee and the dropdown is the only place that can show it.
   mountCombo();
   mountRepoCombo();
   render(await loadCapture());
+  nodes.autorun.addEventListener('change', () => {
+    autorunIntent = nodes.autorun.checked;
+    syncAutorun();
+  });
   void loadParticipants();
 }
 

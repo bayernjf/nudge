@@ -429,12 +429,36 @@
     "message": ", dispatched"
   },
   "card_autostart_failed": {
-    "message": ", dispatch failed: {0}"
+    "message": ", dispatch failed: $1"
   },
   "popup_autorun": {
-    "message": "Dispatch the card right after filing"
+    "message": "New cards default to 'Dispatch after filing'"
   },
   "err_shot_active_tab": {
     "message": "No screenshot: the browser only grants the current page after you invoke the extension (toolbar icon or shortcut). The card was filed without the image."
+  },
+  "card_autorun": {
+    "message": "Dispatch after filing"
+  },
+  "card_autorun_on": {
+    "message": "Dispatches and starts the run right after the card is filed"
+  },
+  "card_autorun_off": {
+    "message": "Files the card without dispatching"
+  },
+  "card_autorun_disabled": {
+    "message": "Assign an agent first to dispatch; otherwise the card is only filed"
+  },
+  "card_creating": {
+    "message": "Creating…"
+  },
+  "card_created_noshot": {
+    "message": "Created $1 (screenshot not saved)"
+  },
+  "card_created_btn": {
+    "message": "Created"
+  },
+  "card_open_board": {
+    "message": "Open in board"
   }
 }

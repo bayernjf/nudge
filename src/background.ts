@@ -14,6 +14,7 @@
 import { pickerShortcut, t } from './i18n.js';
 import {
   buildCreateCardBody,
+  boardUrl,
   isActiveTabDenied,
   buildInlineCard,
   CAPTURE_KEY,
@@ -23,6 +24,7 @@ import {
   loadSettings,
   saveCapture,
   readRepos,
+  shouldAutorun,
   shotFileName,
   type CardPayload,
   type Capture,
@@ -304,11 +306,21 @@ interface CaptureMessage {
 /** The in-page card submits text only; the worker owns screenshot + body. */
 interface FileCardMessage {
   type: 'nudge.file-card';
-  payload: { note: string; acceptance: string; assignee: ParticipantRef | null; repo?: string };
+  payload: {
+    note: string;
+    acceptance: string;
+    assignee: ParticipantRef | null;
+    repo?: string;
+    autorun?: boolean;
+  };
 }
 
 interface OpenEditorMessage {
   type: 'nudge.open-editor';
+}
+
+interface OpenBoardMessage {
+  type: 'nudge.open-board';
 }
 
 interface OpenSettingsMessage {
@@ -324,6 +336,7 @@ type IncomingMessage =
   | CaptureMessage
   | FileCardMessage
   | OpenEditorMessage
+  | OpenBoardMessage
   | OpenSettingsMessage;
 
 /** zeus keeps no human roster, so assignees are agents and org positions. */
@@ -428,7 +441,7 @@ async function createCard(
   // Picking an element is the intent to have it done; without this the card
   // stops in todo and waits for someone to walk over to the board and press run.
   // Repo already rode along on the create, so the run needs no body.
-  if (!settings.autorunAfterCreate || !payload.assignee) return { ok: true, id: created.id };
+  if (!shouldAutorun(settings, payload)) return { ok: true, id: created.id };
 
   let started = false;
   let startError: string | undefined;
@@ -501,7 +514,7 @@ async function fileCardFromLastCapture(input: FileCardMessage['payload']): Promi
   const repo = (input.repo ?? '').trim();
   if (!repo) return { ok: false, error: t('err_repo_required') };
   const shotPath = await persistShot(capture.screenshot, capture);
-  const payload = buildInlineCard(
+  const base = buildInlineCard(
     capture,
     input.note,
     input.acceptance,
@@ -510,6 +523,8 @@ async function fileCardFromLastCapture(input: FileCardMessage['payload']): Promi
     shotPath,
     descriptionLabels(chrome.i18n.getUILanguage()),
   );
+  const payload: CardPayload =
+    typeof input.autorun === 'boolean' ? { ...base, autorun: input.autorun } : base;
   const result = await createCard(payload);
   return { ...result, shotPath };
 }
@@ -614,6 +629,19 @@ chrome.runtime.onMessage.addListener((message: IncomingMessage, sender, sendResp
     void (async () => {
       try {
         await openEditorTab(sender.tab?.id);
+        sendResponse({ ok: true });
+      } catch (error) {
+        sendResponse({ ok: false, error: String(error) });
+      }
+    })();
+    return true;
+  }
+
+  if (message?.type === 'nudge.open-board') {
+    void (async () => {
+      try {
+        const settings = await loadSettings();
+        await chrome.tabs.create({ url: boardUrl(settings.zeusBaseUrl) });
         sendResponse({ ok: true });
       } catch (error) {
         sendResponse({ ok: false, error: String(error) });
