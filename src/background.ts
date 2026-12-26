@@ -22,9 +22,11 @@ import {
   isResumableCapture,
   loadCapture,
   loadSettings,
+  newClientRef,
   saveCapture,
   readRepos,
   shouldAutorun,
+  shouldAutorunDuplicate,
   shotFileName,
   type CardPayload,
   type Capture,
@@ -399,7 +401,14 @@ async function listParticipants(): Promise<ParticipantsResult> {
 
 async function createCard(
   payload: CardPayload,
-): Promise<{ ok: boolean; id?: string; error?: string; started?: boolean; startError?: string }> {
+): Promise<{
+  ok: boolean;
+  id?: string;
+  error?: string;
+  started?: boolean;
+  startError?: string;
+  duplicate?: boolean;
+}> {
   const settings = await loadSettings();
   if (!settings.zeusToken) {
     return { ok: false, error: t('err_no_token') };
@@ -435,13 +444,25 @@ async function createCard(
     return { ok: false, error: t('err_http', [String(response.status), text.slice(0, 300)]) };
   }
 
-  const created = (await response.json()) as { id?: string };
+  const created = (await response.json()) as {
+    id?: string;
+    duplicate?: boolean;
+    status?: string;
+    execution?: { orgTaskId?: string };
+  };
   if (!created.id) return { ok: true };
+  const replay = created.duplicate ? { duplicate: true } : {};
 
   // Picking an element is the intent to have it done; without this the card
   // stops in todo and waits for someone to walk over to the board and press run.
   // Repo already rode along on the create, so the run needs no body.
-  if (!shouldAutorun(settings, payload)) return { ok: true, id: created.id };
+  if (!shouldAutorun(settings, payload)) return { ok: true, id: created.id, ...replay };
+  // A clientRef replay may be retrying an ambiguous failure after the card (and
+  // possibly its run) already exists. Only an unstarted todo/backlog card is
+  // safe to dispatch; anything else would conflict or start a second run.
+  if (created.duplicate && !shouldAutorunDuplicate(created)) {
+    return { ok: true, id: created.id, ...replay };
+  }
 
   let started = false;
   let startError: string | undefined;
@@ -461,13 +482,18 @@ async function createCard(
     started = dispatch.ok;
     if (!dispatch.ok) {
       const text = await dispatch.text().catch(() => '');
+      // Two retries raced past the create: one won the run, the other hit the
+      // active-run conflict. The card is running, so this is not an error.
+      if (created.duplicate && dispatch.status === 409 && /active run|already/i.test(text)) {
+        return { ok: true, id: created.id, ...replay };
+      }
       startError = `HTTP ${dispatch.status}: ${text.slice(0, 200)}`;
     }
   } catch (error) {
     startError = String(error);
   }
   // A failed dispatch must not lose the card: it stays filed and runnable.
-  return { ok: true, id: created.id, started, ...(startError ? { startError } : {}) };
+  return { ok: true, id: created.id, started, ...replay, ...(startError ? { startError } : {}) };
 }
 
 /**
@@ -505,8 +531,11 @@ async function fileCardFromLastCapture(input: FileCardMessage['payload']): Promi
   error?: string;
   shotPath?: string | null;
 }> {
-  const capture = await loadCapture();
+  let capture = await loadCapture();
   if (!capture) return { ok: false, error: t('err_no_capture') };
+  // Captures persisted before clientRef existed get one assigned and saved
+  // once, so subsequent in-page/editor retries share the same key.
+  if (!capture.clientRef) capture = { ...capture, clientRef: newClientRef() };
 
   // Keep the typed text on the capture so "在编辑器中微调" opens with it.
   await saveCapture({ ...capture, note: input.note, acceptance: input.acceptance });
@@ -569,6 +598,7 @@ chrome.runtime.onMessage.addListener((message: IncomingMessage, sender, sendResp
           screenshot,
           annotations: [],
           capturedAt: new Date().toISOString(),
+          clientRef: newClientRef(),
         };
         await saveCapture(capture);
         // The page card renders the thumbnail right away; the editor reads the

@@ -57,12 +57,7 @@ npm test             # build + node --test
 
 ## Git
 
-遵循 `bayjf/docs/GIT-CONVENTION.md`：
-
-- `main` 纯生产，禁止直接 commit / push；只通过 `dev → main` PR 合入
-- `dev` 日常开发，可直接提交推送
-- 提交信息用英文 Conventional Commits，subject ≤ 50 字符，body 写 Why / What / Impact
-- push 前 `git pull --rebase origin dev`
+- Git 分支、提交、PR：优先读本地 `../bayjf/docs/GIT-CONVENTION.md`；远程/CI 兜底读 [GitHub](https://github.com/bayernjf/bayjf/blob/dev/docs/GIT-CONVENTION.md)。
 
 ## 验证门禁
 
